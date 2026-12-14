@@ -1,0 +1,181 @@
+import { sb } from "./supabase";
+import { DEFAULT_HABITS, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task } from "./habits";
+
+export interface AppData {
+  habits: Habit[];
+  tasks: Task[];
+  logs: Logs;
+  settings: Settings;
+  notes: Notes;
+  /** False until supabase/migration-002-day-notes.sql has been run. */
+  notesReady: boolean;
+  /** False until supabase/migration-003-vision-cues.sql has been run. */
+  extrasReady: boolean;
+}
+
+const DEFAULT_DATES = { challenge_start: "2026-12-14", wedding_date: "2027-02-24" };
+const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [] };
+
+function fail(e: { message: string } | null) {
+  if (e) throw new Error(e.message);
+}
+
+async function fetchLogs(): Promise<Logs> {
+  const logs: Logs = {};
+  const page = 1000;
+  for (let from = 0; ; from += page) {
+    const { data, error } = await sb()
+      .from("habit_logs")
+      .select("habit_id, log_date, value")
+      .order("log_date", { ascending: false })
+      .range(from, from + page - 1);
+    fail(error);
+    for (const r of data ?? []) (logs[r.log_date] ??= {})[r.habit_id] = r.value as LogValue;
+    if (!data || data.length < page) break;
+  }
+  return logs;
+}
+
+/** First login: create settings and the starter habits. Only one caller wins the settings insert. */
+async function seed(): Promise<boolean> {
+  const { error } = await sb().from("settings").insert(DEFAULT_DATES);
+  if (error) {
+    if (error.code === "23505") return true; // another tab is seeding right now
+    throw new Error(error.message);
+  }
+  try {
+    const rows = DEFAULT_HABITS.map((h, i) => ({ ...h, position: i }));
+    const { data, error: e2 } = await sb().from("habits").insert(rows).select("id, name");
+    fail(e2);
+    const id = (name: string) => data?.find((h) => h.name === name)?.id as string | undefined;
+    const day1 = DEFAULT_SETTINGS.challenge_start;
+    const logs = [
+      ["Wake up at 6:30 AM", true],
+      ["Meditation", true],
+      ["Visualization", true],
+      ["Affirmations", { m: 1, a: 1, e: 1 }],
+    ].flatMap(([name, value]) => {
+      const habit_id = id(name as string);
+      return habit_id ? [{ habit_id, log_date: day1, value }] : [];
+    });
+    if (logs.length) fail((await sb().from("habit_logs").insert(logs)).error);
+  } catch (e) {
+    // Roll back the settings row so the next load seeds again instead of leaving an empty account.
+    await sb().from("habits").delete().not("id", "is", null);
+    await sb().from("settings").delete().not("user_id", "is", null);
+    throw e;
+  }
+  return false;
+}
+
+export async function loadAll(): Promise<AppData> {
+  const s = sb();
+  let st = await s.from("settings").select("*").maybeSingle();
+  fail(st.error);
+  let raced = false;
+  if (!st.data) {
+    raced = await seed();
+    st = await s.from("settings").select("*").maybeSingle();
+    fail(st.error);
+  }
+  for (let attempt = 0; raced && attempt < 6; attempt++) {
+    const { count } = await s.from("habits").select("id", { count: "exact", head: true });
+    if (count) break;
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  const [h, t, logs, nt] = await Promise.all([
+    s.from("habits").select("*").order("position"),
+    s.from("tasks").select("id, title, due_date, done, position").order("position"),
+    fetchLogs(),
+    s.from("day_notes").select("log_date, note, mood"),
+  ]);
+  fail(h.error);
+  fail(t.error);
+  const notes: Notes = {};
+  for (const r of nt.error ? [] : nt.data ?? []) notes[r.log_date] = { note: r.note ?? "", mood: r.mood ?? null };
+  return {
+    habits: (h.data ?? []).map((r) => ({
+      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null,
+    })) as Habit[],
+    tasks: (t.data ?? []) as Task[],
+    logs,
+    settings: {
+      challenge_start: st.data?.challenge_start ?? DEFAULT_DATES.challenge_start,
+      wedding_date: st.data?.wedding_date ?? DEFAULT_DATES.wedding_date,
+      vision: st.data?.vision ?? "",
+      identity: st.data?.identity ?? "",
+      goals: Array.isArray(st.data?.goals) ? (st.data.goals as string[]) : [],
+    },
+    extrasReady: !!st.data && "vision" in st.data,
+    notes,
+    notesReady: !nt.error,
+  };
+}
+
+export async function saveLog(habitId: string, date: string, value: LogValue | null): Promise<void> {
+  if (value === null) {
+    fail((await sb().from("habit_logs").delete().eq("habit_id", habitId).eq("log_date", date)).error);
+  } else {
+    fail((await sb().from("habit_logs").upsert({ habit_id: habitId, log_date: date, value }, { onConflict: "habit_id,log_date" })).error);
+  }
+}
+
+export async function addHabit(h: Omit<Habit, "id">): Promise<Habit> {
+  const { data, error } = await sb().from("habits").insert(h).select("*").single();
+  fail(error);
+  return { ...(data as Habit), cue: data?.cue ?? null };
+}
+export async function updateHabit(id: string, patch: Partial<Habit>): Promise<void> {
+  fail((await sb().from("habits").update(patch).eq("id", id)).error);
+}
+export async function deleteHabit(id: string): Promise<void> {
+  fail((await sb().from("habits").delete().eq("id", id)).error);
+}
+
+export async function addTask(t: { title: string; due_date: string | null; position: number }): Promise<Task> {
+  const { data, error } = await sb().from("tasks").insert(t).select("id, title, due_date, done, position").single();
+  fail(error);
+  return data as Task;
+}
+export async function updateTask(id: string, patch: Partial<Task> & { done_at?: string | null }): Promise<void> {
+  fail((await sb().from("tasks").update(patch).eq("id", id)).error);
+}
+export async function deleteTask(id: string): Promise<void> {
+  fail((await sb().from("tasks").delete().eq("id", id)).error);
+}
+
+/** Persist a new order: every row in `ordered` gets position = its index. */
+export async function savePositions(table: "habits" | "tasks", ordered: { id: string }[]): Promise<void> {
+  const results = await Promise.all(ordered.map((r, i) => sb().from(table).update({ position: i }).eq("id", r.id)));
+  for (const r of results) fail(r.error);
+}
+
+export async function saveNote(date: string, n: { note: string; mood: number | null }): Promise<void> {
+  if (!n.note && n.mood === null) {
+    fail((await sb().from("day_notes").delete().eq("log_date", date)).error);
+  } else {
+    fail((await sb().from("day_notes").upsert({ log_date: date, note: n.note, mood: n.mood }, { onConflict: "user_id,log_date" })).error);
+  }
+}
+
+export async function updateSettings(patch: Partial<Settings>): Promise<void> {
+  const { data } = await sb().auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new Error("Not signed in");
+  fail((await sb().from("settings").update(patch).eq("user_id", uid)).error);
+}
+
+const csvCell = (v: unknown) => {
+  const t = typeof v === "string" ? v : JSON.stringify(v ?? "");
+  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+
+/** All history as CSV: one row per habit per logged day, then one row per journal entry. */
+export function toCsv(d: AppData): string {
+  const name = new Map(d.habits.map((h) => [h.id, h.name]));
+  const rows: unknown[][] = [["date", "habit", "value", "note", "mood"]];
+  for (const date of Object.keys(d.logs).sort())
+    for (const [id, v] of Object.entries(d.logs[date])) rows.push([date, name.get(id) ?? id, v === true ? "done" : v, "", ""]);
+  for (const date of Object.keys(d.notes).sort()) rows.push([date, "(journal)", "", d.notes[date].note, d.notes[date].mood ?? ""]);
+  return rows.map((r) => r.map(csvCell).join(",")).join("\n");
+}
