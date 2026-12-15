@@ -11,6 +11,21 @@ export default function Auth() {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  async function forgot() {
+    if (!email) { setMsg("Enter your email above first, then tap Forgot password."); return; }
+    setBusy(true);
+    setMsg(null);
+    try {
+      const { error } = await sb().auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+      if (error) throw error;
+      setMsg("If that email has an account, a reset link is on its way. Open it on this device.");
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -41,6 +56,9 @@ export default function Auth() {
         <input id="password" type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
         <button className="primary" disabled={busy}>{mode === "in" ? "Sign in" : "Create account"}</button>
         {msg && <p className="hint" role="status">{msg}</p>}
+        {mode === "in" && (
+          <button type="button" className="link" disabled={busy} onClick={forgot}>Forgot password?</button>
+        )}
         <button type="button" className="link" onClick={() => { setMode(mode === "in" ? "up" : "in"); setMsg(null); }}>
           {mode === "in" ? "First time? Create an account" : "Have an account? Sign in"}
         </button>

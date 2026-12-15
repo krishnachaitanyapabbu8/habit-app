@@ -16,6 +16,7 @@ import Icon, { type IconName } from "./Icons";
 import ThemeToggle from "./ThemeToggle";
 import Toast from "./Toast";
 import Logo from "./Logo";
+import Onboarding from "./Onboarding";
 
 const MILESTONES = [3, 7, 14, 21, 30, 45, 60, 75, 100];
 const TABS: { id: "habits" | "insights" | "tasks" | "settings"; label: string; icon: IconName }[] = [
@@ -247,6 +248,8 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <div className="skel" style={{ height: 64 }} />
           </div>
         )
+      ) : data.needsSetup ? (
+        <Onboarding onDone={reload} />
       ) : (
         <>
           <Wedding today={today} settings={data.settings} />
@@ -270,7 +273,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
-          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
+          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
             <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} />
           )}

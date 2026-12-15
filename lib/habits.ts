@@ -32,6 +32,8 @@ export interface Settings {
   goals: string[];
   /** Secret that lets the iPhone Shortcut write health numbers. Null until generated. */
   sync_token: string | null;
+  /** What the countdown is for, e.g. "Wedding" or "your exam". Null means the original wedding wording. */
+  goal_label: string | null;
 }
 
 /** A logged value: true (ticked), a number, an object of ticked parts, or "skip" (rest day, neither done nor missed). */
@@ -120,20 +122,18 @@ export const HEALTH_METRICS = [
   { key: "calories_in", label: "Calories eaten", habit: { name: "Calories eaten", unit: "kcal", target: 0 } },
 ] as const;
 
-export const DEFAULT_HABITS: Omit<Habit, "id" | "position">[] = [
-  { name: "Wake up at 6:30 AM", type: "check", levels: null, unit: null, target: null },
-  { name: "Meditation", type: "check", levels: null, unit: null, target: null },
-  { name: "Affirmations", type: "369", levels: null, unit: null, target: null },
-  { name: "Visualization", type: "check", levels: null, unit: null, target: null },
-  { name: "Gym", type: "check", levels: null, unit: null, target: null },
-  { name: "12k-15k Steps", type: "check", levels: null, unit: null, target: null },
-  { name: "Weight", type: "number", levels: null, unit: "kg", target: 0 },
-  { name: "Supplements", type: "check", levels: null, unit: null, target: null },
-  { name: "4L Water", type: "levels", levels: 4, unit: "L", target: null },
-  { name: "Skin Care", type: "check", levels: null, unit: null, target: null },
-  { name: "Hair Care", type: "check", levels: null, unit: null, target: null },
-  { name: "0 Sugar/0 Junk", type: "check", levels: null, unit: null, target: null },
-  { name: "No PMO", type: "check", levels: null, unit: null, target: null },
-  { name: "Learning", type: "check", levels: null, unit: null, target: null },
-  { name: "Reading", type: "check", levels: null, unit: null, target: null },
+export type NewHabit = Omit<Habit, "id" | "position">;
+const tick = (name: string): NewHabit => ({ name, type: "check", levels: null, unit: null, target: null });
+
+/** Starting list for a new account. People can rename, reorder or delete any of it. */
+export const STARTER_HABITS: NewHabit[] = [
+  tick("Wake up early"),
+  tick("Exercise"),
+  tick("Meditation"),
+  { name: "Steps", type: "number", levels: null, unit: "steps", target: 10000 },
+  { name: "Water", type: "levels", levels: 4, unit: "L", target: null },
+  tick("Healthy eating"),
+  tick("Reading"),
+  tick("Learning"),
+  tick("Sleep on time"),
 ];

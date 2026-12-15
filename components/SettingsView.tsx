@@ -13,11 +13,12 @@ interface Props {
   onPrefs: (p: ReminderPrefs) => void;
   extrasReady: boolean;
   syncReady: boolean;
+  labelReady: boolean;
   onGenerateToken: () => void;
   onAddFitness: () => void;
 }
 
-export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, syncReady, onGenerateToken, onAddFitness }: Props) {
+export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, syncReady, onGenerateToken, onAddFitness }: Props) {
   const [start, setStart] = useState(settings.challenge_start);
   const [wedding, setWedding] = useState(settings.wedding_date);
   const [err, setErr] = useState<string | null>(null);
@@ -25,6 +26,7 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
   const [note, setNote] = useState<string | null>(null);
   const [vision, setVision] = useState(settings.vision);
   const [identity, setIdentity] = useState(settings.identity);
+  const [label, setLabel] = useState(settings.goal_label ?? "");
   const [goals, setGoals] = useState<string[]>([0, 1, 2].map((i) => settings.goals[i] ?? ""));
 
   const [copied, setCopied] = useState<string | null>(null);
@@ -126,7 +128,10 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
       <div className="card form">
         <label htmlFor="cs">Challenge start</label>
         <input id="cs" type="date" value={start} onChange={(e) => { setStart(e.target.value); commit({ challenge_start: e.target.value, wedding_date: wedding }); }} />
-        <label htmlFor="wd">Wedding date</label>
+        <label htmlFor="gl">What are you counting down to?</label>
+        <input id="gl" maxLength={40} disabled={!labelReady} placeholder="Wedding" value={label} onChange={(e) => setLabel(e.target.value)} onBlur={() => label.trim() !== (settings.goal_label ?? "") && onUpdate({ goal_label: label.trim() || null })} />
+        {!labelReady && <p className="hint bad">To rename this, run supabase/migration-005-goal-label.sql in Supabase, then reload.</p>}
+        <label htmlFor="wd">Goal date</label>
         <input id="wd" type="date" value={wedding} onChange={(e) => { setWedding(e.target.value); commit({ challenge_start: start, wedding_date: e.target.value }); }} />
         {err && <p className="hint bad" role="alert">{err}</p>}
       </div>

@@ -1,5 +1,5 @@
 import { sb } from "./supabase";
-import { DEFAULT_HABITS, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task } from "./habits";
+import { STARTER_HABITS, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task } from "./habits";
 
 export interface AppData {
   habits: Habit[];
@@ -13,10 +13,14 @@ export interface AppData {
   extrasReady: boolean;
   /** False until supabase/migration-004-health-sync.sql has been run. */
   syncReady: boolean;
+  /** False until supabase/migration-005-goal-label.sql has been run. */
+  labelReady: boolean;
+  /** True for a brand-new account that has not been through onboarding yet. */
+  needsSetup: boolean;
 }
 
 const DEFAULT_DATES = { challenge_start: "2026-12-14", wedding_date: "2027-02-24" };
-const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [], sync_token: null };
+const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [], sync_token: null, goal_label: null };
 
 function fail(e: { message: string } | null) {
   if (e) throw new Error(e.message);
@@ -38,52 +42,38 @@ async function fetchLogs(): Promise<Logs> {
   return logs;
 }
 
-/** First login: create settings and the starter habits. Only one caller wins the settings insert. */
-async function seed(): Promise<boolean> {
-  const { error } = await sb().from("settings").insert(DEFAULT_DATES);
+export interface SetupInput { challenge_start: string; wedding_date: string; goal_label: string; starter: boolean }
+
+/** Onboarding: create the settings row (the lock against double setup) and, if asked, the starter habits. */
+export async function completeSetup(o: SetupInput): Promise<void> {
+  const row = { challenge_start: o.challenge_start, wedding_date: o.wedding_date };
+  let { error } = await sb().from("settings").insert({ ...row, goal_label: o.goal_label });
+  if (error && error.code !== "23505") ({ error } = await sb().from("settings").insert(row)); // goal_label column not added yet
   if (error) {
-    if (error.code === "23505") return true; // another tab is seeding right now
+    if (error.code === "23505") return; // another tab finished setup first
     throw new Error(error.message);
   }
+  if (!o.starter) return;
   try {
-    const rows = DEFAULT_HABITS.map((h, i) => ({ ...h, position: i }));
-    const { data, error: e2 } = await sb().from("habits").insert(rows).select("id, name");
-    fail(e2);
-    const id = (name: string) => data?.find((h) => h.name === name)?.id as string | undefined;
-    const day1 = DEFAULT_SETTINGS.challenge_start;
-    const logs = [
-      ["Wake up at 6:30 AM", true],
-      ["Meditation", true],
-      ["Visualization", true],
-      ["Affirmations", { m: 1, a: 1, e: 1 }],
-    ].flatMap(([name, value]) => {
-      const habit_id = id(name as string);
-      return habit_id ? [{ habit_id, log_date: day1, value }] : [];
-    });
-    if (logs.length) fail((await sb().from("habit_logs").insert(logs)).error);
+    const rows = STARTER_HABITS.map((h, i) => ({ ...h, position: i }));
+    fail((await sb().from("habits").insert(rows)).error);
   } catch (e) {
-    // Roll back the settings row so the next load seeds again instead of leaving an empty account.
+    // Roll back so the next load shows onboarding again instead of leaving an empty account.
     await sb().from("habits").delete().not("id", "is", null);
     await sb().from("settings").delete().not("user_id", "is", null);
     throw e;
   }
-  return false;
 }
 
 export async function loadAll(): Promise<AppData> {
   const s = sb();
-  let st = await s.from("settings").select("*").maybeSingle();
+  const st = await s.from("settings").select("*").maybeSingle();
   fail(st.error);
-  let raced = false;
   if (!st.data) {
-    raced = await seed();
-    st = await s.from("settings").select("*").maybeSingle();
-    fail(st.error);
-  }
-  for (let attempt = 0; raced && attempt < 6; attempt++) {
-    const { count } = await s.from("habits").select("id", { count: "exact", head: true });
-    if (count) break;
-    await new Promise((r) => setTimeout(r, 700));
+    return {
+      habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true,
+    };
   }
   const [h, t, logs, nt] = await Promise.all([
     s.from("habits").select("*").order("position"),
@@ -102,15 +92,18 @@ export async function loadAll(): Promise<AppData> {
     tasks: (t.data ?? []) as Task[],
     logs,
     settings: {
-      challenge_start: st.data?.challenge_start ?? DEFAULT_DATES.challenge_start,
-      wedding_date: st.data?.wedding_date ?? DEFAULT_DATES.wedding_date,
-      vision: st.data?.vision ?? "",
-      identity: st.data?.identity ?? "",
-      goals: Array.isArray(st.data?.goals) ? (st.data.goals as string[]) : [],
-      sync_token: st.data?.sync_token ?? null,
+      challenge_start: st.data.challenge_start ?? DEFAULT_DATES.challenge_start,
+      wedding_date: st.data.wedding_date ?? DEFAULT_DATES.wedding_date,
+      vision: st.data.vision ?? "",
+      identity: st.data.identity ?? "",
+      goals: Array.isArray(st.data.goals) ? (st.data.goals as string[]) : [],
+      sync_token: st.data.sync_token ?? null,
+      goal_label: st.data.goal_label ?? null,
     },
-    extrasReady: !!st.data && "vision" in st.data,
-    syncReady: !!st.data && "sync_token" in st.data,
+    extrasReady: "vision" in st.data,
+    syncReady: "sync_token" in st.data,
+    labelReady: "goal_label" in st.data,
+    needsSetup: false,
     notes,
     notesReady: !nt.error,
   };

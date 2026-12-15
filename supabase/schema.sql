@@ -42,7 +42,8 @@ create table public.settings (
   vision text not null default '',
   identity text not null default '',
   goals jsonb not null default '[]'::jsonb,
-  sync_token text
+  sync_token text,
+  goal_label text
 );
 
 alter table public.habits enable row level security;
