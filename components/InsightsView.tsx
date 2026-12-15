@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { addDays, diff, monthDay } from "@/lib/dates";
 import { bestStreak, streak, type Habit, type Logs, type Notes, type Settings } from "@/lib/habits";
+import TrendChart, { type Point } from "./TrendChart";
 import { byWeekday, daysBetween, overall, perDay, perfectDays, perHabit, weekly } from "@/lib/insights";
 
 type Range = "7" | "30" | "all";
@@ -46,6 +47,13 @@ export default function InsightsView({ habits, logs, notes, settings, today }: P
     return n > b.n ? { n, name: h.name } : b;
   }, { n: 0, name: "" });
 
+  const trends = habits.flatMap((h) => {
+    if (h.type !== "number") return [];
+    const pts: Point[] = [];
+    for (const k of days) { const v = logs[k]?.[h.id]; if (typeof v === "number") pts.push({ day: k, value: v }); }
+    return pts.length ? [{ h, pts }] : [];
+  });
+
   const toughest = habitRates.find((r) => r.rate.possible > 0);
 
   return (
@@ -71,6 +79,15 @@ export default function InsightsView({ habits, logs, notes, settings, today }: P
           {seen.length > 1 && bestDow !== worstDow ? <> {WEEKDAYS[worstDow]} is your weakest day ({wk[worstDow].pct}%) and {WEEKDAYS[bestDow]} your strongest ({wk[bestDow].pct}%).</> : null}
           {moodAvg !== null && <> Average mood {moodAvg.toFixed(1)} / 5 over {moodDays.length} logged days.</>}
         </p>
+      )}
+
+      {trends.length > 0 && (
+        <>
+          <h2>Trends</h2>
+          {trends.map(({ h, pts }) => (
+            <TrendChart key={h.id} name={h.name} unit={h.unit ?? ""} points={pts} from={days[0]} to={days[days.length - 1]} goal={h.target || null} />
+          ))}
+        </>
       )}
 
       <h2>By habit</h2>
