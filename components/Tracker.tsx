@@ -15,6 +15,7 @@ import VisionCard from "./VisionCard";
 import Icon, { type IconName } from "./Icons";
 import ThemeToggle from "./ThemeToggle";
 import Toast from "./Toast";
+import Logo from "./Logo";
 
 const MILESTONES = [3, 7, 14, 21, 30, 45, 60, 75, 100];
 const TABS: { id: "habits" | "insights" | "tasks" | "settings"; label: string; icon: IconName }[] = [
@@ -80,7 +81,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
       const open = d.habits.filter((h) => { const v = d.logs[day]?.[h.id]; return !isDone(h, v) && !isSkip(v); });
       prefs.lastSent = day;
       savePrefs(prefs);
-      if (open.length) notify("Daily habits", `${open.length} habit${open.length === 1 ? "" : "s"} still open today. Don't miss twice.`);
+      if (open.length) notify("Daily Arc", `${open.length} habit${open.length === 1 ? "" : "s"} still open today. Don't miss twice.`);
     }, 30_000);
     return () => clearInterval(id);
   }, []);
@@ -222,7 +223,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
   return (
     <main className="app">
       <header className="top">
-        <h1>Daily habits</h1>
+        <div className="brand"><Logo size={32} /><h1>Daily Arc</h1></div>
         <div className="topbtns">
           <ThemeToggle />
           <button className="link" onClick={onSignOut}>Sign out</button>

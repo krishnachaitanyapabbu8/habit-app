@@ -139,7 +139,7 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
         </label>
         <label htmlFor="rt">Reminder time</label>
         <input id="rt" type="time" value={prefs.time} disabled={!prefs.on} onChange={(e) => changePrefs({ ...prefs, time: e.target.value || "20:00" })} />
-        <button type="button" className="mini" onClick={() => notify("Daily habits", "Reminders are working.")} disabled={!prefs.on}>Send a test reminder</button>
+        <button type="button" className="mini" onClick={() => notify("Daily Arc", "Reminders are working.")} disabled={!prefs.on}>Send a test reminder</button>
         {note && <p className="hint bad" role="alert">{note}</p>}
         <p className="hint">Reminders fire while the app is open in a browser tab or installed on your phone. They are stored on this device only.</p>
       </div>

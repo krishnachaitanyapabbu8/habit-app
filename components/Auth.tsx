@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { sb } from "@/lib/supabase";
+import Logo from "./Logo";
 
 export default function Auth() {
   const [mode, setMode] = useState<"in" | "up">("in");
@@ -32,7 +33,7 @@ export default function Auth() {
 
   return (
     <main className="app auth">
-      <h1>Daily habits</h1>
+      <div className="brand brandlg"><Logo size={56} /><h1>Daily Arc</h1><p className="hint">Small steps, every day, all the way to the big day.</p></div>
       <form className="card form" onSubmit={submit}>
         <label htmlFor="email">Email</label>
         <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />

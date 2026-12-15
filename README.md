@@ -1,4 +1,4 @@
-# Daily habits
+# Daily Arc
 
 Next.js app with habits, a 3-6-9 affirmation tracker, a water checklist, tasks you can reorder, and a wedding countdown. Data lives in Supabase (Postgres). Deploys to Vercel.
 

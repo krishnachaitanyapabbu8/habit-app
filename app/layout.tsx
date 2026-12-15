@@ -3,9 +3,9 @@ import "./globals.css";
 import PwaRegister from "@/components/PwaRegister";
 
 export const metadata: Metadata = {
-  title: "Daily habits",
-  description: "Personal habit tracker, tasks and wedding countdown.",
-  appleWebApp: { capable: true, title: "Habits", statusBarStyle: "default" },
+  title: "Daily Arc",
+  description: "Daily Arc: habits, tasks and a countdown to the big day.",
+  appleWebApp: { capable: true, title: "Daily Arc", statusBarStyle: "default" },
   icons: { icon: "/pwa-icon/192", apple: "/pwa-icon/180" },
 };
 export const viewport: Viewport = {
