@@ -306,3 +306,25 @@ details.vision>.goals{padding-left:20px}
 .brandlg h1{font-size:2rem}
 
 
+
+.tip2{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+.tip2.good{border-left-color:var(--good)}
+.tip2.warn{border-left-color:var(--warn)}
+.tip2 b{display:block;font-size:.95rem}
+.tip2 p{margin:2px 0 0;font-size:.85rem;color:var(--muted)}
+.tipicon{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:.75rem;font-weight:700}
+.tip2.good .tipicon{background:var(--good);color:#fff}
+.tip2.warn .tipicon{background:var(--warn);color:#fff}
+.seg2.two{grid-template-columns:repeat(2,1fr)}
+.review{display:flex;flex-direction:column;gap:6px}
+.rvhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.rvscore{font-family:var(--mono);font-size:2rem;line-height:1;font-weight:500}
+.rvscore.on{color:var(--good)}
+.rvscore.low{color:var(--warn)}
+.rvline{margin:0;font-weight:600}
+.review h3{margin:8px 0 0;font-size:.85rem;color:var(--muted);font-family:var(--body);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.review ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:.9rem}
+.review .mini{margin-top:8px}
+.srcs{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:.85rem}
+.srcs span{display:block;color:var(--muted);font-size:.78rem}
+.srcs a{color:var(--accent)}

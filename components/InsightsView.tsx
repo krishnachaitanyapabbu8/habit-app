@@ -4,6 +4,7 @@ import { useState } from "react";
 import { addDays, diff, monthDay } from "@/lib/dates";
 import { bestStreak, streak, type Habit, type Logs, type Notes, type Settings } from "@/lib/habits";
 import TrendsSection from "./TrendsSection";
+import WeeklyReview from "./WeeklyReview";
 import { byWeekday, daysBetween, overall, perDay, perfectDays, perHabit, weekly } from "@/lib/insights";
 
 type Range = "7" | "30" | "all";
@@ -51,6 +52,9 @@ export default function InsightsView({ habits, logs, notes, settings, today }: P
 
   return (
     <div className="stack">
+      <WeeklyReview habits={habits} logs={logs} notes={notes} settings={settings} today={today} />
+
+      <h2>Details</h2>
       <div className="seg2" role="radiogroup" aria-label="Range">
         {([["7", "7 days"], ["30", "30 days"], ["all", "Whole challenge"]] as [Range, string][]).map(([v, label]) => (
           <button key={v} role="radio" aria-checked={range === v} onClick={() => setRange(v)}>{label}</button>

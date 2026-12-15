@@ -7,6 +7,8 @@ import HabitRow from "./HabitRow";
 import Journal from "./Journal";
 import Confetti from "./Confetti";
 import WeeklyScore from "./WeeklyScore";
+import CoachCard from "./CoachCard";
+import { coachInsights } from "@/lib/coach";
 import { weekScore } from "@/lib/insights";
 
 interface Props {
@@ -95,6 +97,7 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
       </section>
 
       <WeeklyScore score={weekScore(habits, logs, today)} />
+      <CoachCard insights={coachInsights(habits, logs, notes, settings, today).slice(0, 3)} onEdit={onEdit} />
 
       <section className="stack">
         <div className="head">
