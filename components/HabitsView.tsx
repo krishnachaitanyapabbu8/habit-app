@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { addDays, dayNum, diff, dow, longLabel } from "@/lib/dates";
 import { bestStreak, isDone, isSkip, streak, type Habit, type LogValue, type Logs, type Notes, type Settings } from "@/lib/habits";
 import HabitRow from "./HabitRow";
 import Journal from "./Journal";
+import Confetti from "./Confetti";
 import WeeklyScore from "./WeeklyScore";
 import { weekScore } from "@/lib/insights";
 
@@ -26,6 +28,21 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
   const total = active.length;
   const doneToday = active.filter((h) => isDone(h, logs[sel]?.[h.id])).length;
   const pct = total ? doneToday / total : 0;
+  const perfect = total > 0 && doneToday === total;
+
+  // Confetti only when the day you are looking at flips to perfect, never on first load or when changing days.
+  const seen = useRef<{ sel: string; perfect: boolean } | null>(null);
+  const [burst, setBurst] = useState(0);
+  useEffect(() => {
+    const prev = seen.current;
+    if (prev && prev.sel === sel && !prev.perfect && perfect) setBurst((b) => b + 1);
+    seen.current = { sel, perfect };
+  }, [sel, perfect]);
+  useEffect(() => {
+    if (!burst) return;
+    const id = setTimeout(() => setBurst(0), 2200);
+    return () => clearTimeout(id);
+  }, [burst]);
   const C = 2 * Math.PI * 44;
 
   let week = 0, cells = 0;
@@ -41,6 +58,13 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
   let best = 0, bestName = "";
   for (const h of habits) { const s = streak(h, logs, today); if (s > best) { best = s; bestName = h.name; } }
 
+  const isOpen = (h: Habit) => { const v = logs[sel]?.[h.id]; return !isDone(h, v) && !isSkip(v); };
+  const open = habits.filter(isOpen);
+  const finished = habits.filter((h) => !isOpen(h));
+  const renderRow = (h: Habit) => (
+    <HabitRow key={h.id} habit={h} value={logs[sel]?.[h.id]} streakDays={streak(h, logs, today)} bestDays={bestStreak(h, logs, today)} onChange={(v) => onLog(h, sel, v)} />
+  );
+
   const span = diff(settings.challenge_start, settings.wedding_date) + 1;
   const dayN = Math.max(0, Math.min(span, diff(settings.challenge_start, today) + 1));
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
@@ -54,6 +78,7 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
         <button aria-label="Next day" disabled={sel >= today} onClick={() => setSel(addDays(sel, 1))}>›</button>
       </nav>
 
+      {burst > 0 && <Confetti key={burst} />}
       <section className="summary">
         <div className="ring">
           <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true">
@@ -76,9 +101,15 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
           <h2>{sel === today ? "Today" : longLabel(sel)}</h2>
           <button className="link" onClick={onEdit}>Edit habits</button>
         </div>
-        {habits.map((h) => (
-          <HabitRow key={h.id} habit={h} value={logs[sel]?.[h.id]} streakDays={streak(h, logs, today)} bestDays={bestStreak(h, logs, today)} onChange={(v) => onLog(h, sel, v)} />
-        ))}
+        {perfect && <p className="perfect" role="status">Perfect day. Every habit done.</p>}
+        {open.map(renderRow)}
+        {open.length === 0 && !perfect && habits.length > 0 && <p className="hint card">Nothing left open. Rest days and finished habits are below.</p>}
+        {finished.length > 0 && (
+          <details className="doneBox" open>
+            <summary>Completed and rest days ({finished.length})</summary>
+            <div className="stack">{finished.map(renderRow)}</div>
+          </details>
+        )}
       </section>
 
       <Journal key={sel} date={sel} entry={notes[sel]} ready={notesReady} onSave={(n) => onNote(sel, n)} />

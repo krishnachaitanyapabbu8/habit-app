@@ -23,7 +23,7 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, onChan
   const skipped = isSkip(value);
   const best = bestDays > streakDays ? ` · best ${bestDays}` : "";
   const streakText = (streakDays ? ` · ${streakDays} day streak` : "") + best;
-  const skipBtn = (
+  const skipBtn = done && !skipped ? null : (
     <button type="button" className="skip" aria-pressed={skipped} title={skipped ? "Undo rest day" : "Rest day: keeps your streak"} onClick={() => onChange(skipped ? null : "skip")}>
       {skipped ? "Undo" : "Skip"}
     </button>

@@ -11,12 +11,14 @@ export default function VisionCard({ settings, ready, onSetup }: { settings: Set
     ) : null;
   }
   return (
-    <section className="card vision" aria-label="Vision and goals">
-      {settings.identity && <p className="ident">I am {settings.identity.replace(/^i am\s+/i, "")}</p>}
+    <details className="card vision" aria-label="Vision and goals">
+      <summary>
+        <span className="ident">{settings.identity ? `I am ${settings.identity.replace(/^i am\s+/i, "")}` : "Vision and goals"}</span>
+      </summary>
       {settings.vision && <p className="vtext">{settings.vision}</p>}
       {goals.length > 0 && (
         <ol className="goals">{goals.map((g, i) => <li key={i}>{g}</li>)}</ol>
       )}
-    </section>
+    </details>
   );
 }

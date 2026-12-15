@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { todayKey } from "@/lib/dates";
 import { loadAll, saveLog, saveNote, updateSettings, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, savePositions, type AppData } from "@/lib/data";
-import { HEALTH_METRICS, isDone, isSkip, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
+import { HEALTH_METRICS, isDone, isSkip, streak, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
 import EditHabits from "./EditHabits";
@@ -12,6 +12,17 @@ import Wedding from "./Wedding";
 import InsightsView from "./InsightsView";
 import SettingsView from "./SettingsView";
 import VisionCard from "./VisionCard";
+import Icon, { type IconName } from "./Icons";
+import ThemeToggle from "./ThemeToggle";
+import Toast from "./Toast";
+
+const MILESTONES = [3, 7, 14, 21, 30, 45, 60, 75, 100];
+const TABS: { id: "habits" | "insights" | "tasks" | "settings"; label: string; icon: IconName }[] = [
+  { id: "habits", label: "Habits", icon: "habits" },
+  { id: "insights", label: "Insights", icon: "insights" },
+  { id: "tasks", label: "Tasks", icon: "tasks" },
+  { id: "settings", label: "Settings", icon: "settings" },
+];
 
 type Tab = "habits" | "insights" | "tasks" | "settings";
 
@@ -22,6 +33,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("habits");
   const [editing, setEditing] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const [today, setToday] = useState(todayKey());
   const [sel, setSel] = useState(todayKey());
   const started = useRef(false);
@@ -132,6 +144,15 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
 
   /* ---------- habits ---------- */
   const onLog = (h: Habit, date: string, v: LogValue | null) => {
+    const cur = dataRef.current;
+    if (cur && v !== null && v !== "skip") {
+      try { navigator.vibrate?.(8); } catch { /* not supported */ }
+      if (date === today) {
+        const nextLogs = { ...cur.logs, [date]: { ...(cur.logs[date] ?? {}), [h.id]: v } };
+        const after = streak(h, nextLogs, today);
+        if (after > streak(h, cur.logs, today) && MILESTONES.includes(after)) setToast(`🔥 ${after}-day streak: ${h.name}`);
+      }
+    }
     patch((d) => {
       const day = { ...(d.logs[date] ?? {}) };
       if (v === null) delete day[h.id]; else day[h.id] = v;
@@ -202,7 +223,10 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
     <main className="app">
       <header className="top">
         <h1>Daily habits</h1>
-        <button className="link" onClick={onSignOut}>Sign out</button>
+        <div className="topbtns">
+          <ThemeToggle />
+          <button className="link" onClick={onSignOut}>Sign out</button>
+        </div>
       </header>
 
       {err && (
@@ -213,16 +237,29 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
       )}
 
       {!data ? (
-        <p className="hint">{err ? "Could not load your data." : "Loading…"}</p>
+        err ? <p className="hint">Could not load your data.</p> : (
+          <div aria-busy="true" aria-label="Loading">
+            <div className="skel" style={{ height: 96 }} />
+            <div className="skel" style={{ height: 140 }} />
+            <div className="skel" style={{ height: 64 }} />
+            <div className="skel" style={{ height: 64 }} />
+          </div>
+        )
       ) : (
         <>
           <Wedding today={today} settings={data.settings} />
           <VisionCard settings={data.settings} ready={data.extrasReady} onSetup={() => setTab("settings")} />
-          <div className="tabs" role="tablist">
-            {([["habits", "Habits"], ["insights", "Insights"], ["tasks", `Tasks${data.tasks.some((t) => !t.done) ? ` (${data.tasks.filter((t) => !t.done).length})` : ""}`], ["settings", "Settings"]] as [Tab, string][]).map(([id, label]) => (
-              <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
-            ))}
-          </div>
+          <nav className="tabs" role="tablist" aria-label="Sections">
+            {TABS.map((t) => {
+              const open = t.id === "tasks" ? data.tasks.filter((x) => !x.done).length : 0;
+              return (
+                <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+                  <span className="ticon"><Icon name={t.icon} />{open > 0 && <b className="badge">{open}</b>}</span>
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
           {tab === "habits" && !editing && (
             <HabitsView habits={data.habits} logs={data.logs} settings={data.settings} notes={data.notes} notesReady={data.notesReady} onNote={onNote} today={today} sel={sel} setSel={setSel} onLog={onLog} onEdit={() => setEditing(true)} />
@@ -237,6 +274,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
           )}
         </>
       )}
+      <Toast message={toast} onDone={() => setToast(null)} />
     </main>
   );
 }
