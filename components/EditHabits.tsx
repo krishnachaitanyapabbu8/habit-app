@@ -1,6 +1,6 @@
 "use client";
 
-import { HEALTH_METRICS, type Habit, type HabitType } from "@/lib/habits";
+import { HEALTH_METRICS, goalDir, type Habit, type HabitType } from "@/lib/habits";
 import { DragHandle, SortableList } from "./Sortable";
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
   onClose: () => void;
   cuesReady: boolean;
   syncReady: boolean;
+  dirReady: boolean;
 }
 
 const TYPES: { value: HabitType; label: string }[] = [
@@ -21,7 +22,7 @@ const TYPES: { value: HabitType; label: string }[] = [
   { value: "number", label: "Number" },
 ];
 
-export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorder, onClose, cuesReady, syncReady }: Props) {
+export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorder, onClose, cuesReady, syncReady, dirReady }: Props) {
   return (
     <section className="stack">
       <div className="head"><h2>Edit habits</h2><button className="link" onClick={onClose}>Done</button></div>
@@ -59,6 +60,12 @@ export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorde
             {h.type === "number" && (
               <input key={`t-${h.id}-${h.target}`} type="number" min={0} step="any" aria-label="Daily goal" title="Daily goal. Leave empty to just log a number." placeholder="Daily goal" defaultValue={h.target ? h.target : ""}
                 onBlur={(e) => { const n = Number(e.target.value) || 0; if (n !== (h.target ?? 0)) onUpdate(h.id, { target: n }); }} />
+            )}
+            {h.type === "number" && dirReady && (
+              <select aria-label="Goal direction" value={goalDir(h)} onChange={(e) => onUpdate(h.id, { goal_dir: e.target.value as "min" | "max" })}>
+                <option value="min">At least</option>
+                <option value="max">At most</option>
+              </select>
             )}
             {(h.type === "levels" || h.type === "number") && (
               <input key={`u-${h.id}-${h.unit}`} aria-label="Unit" placeholder="unit" defaultValue={h.unit ?? ""}

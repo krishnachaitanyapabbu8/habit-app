@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SESSIONS_369, isDone, isSkip, levelCount, sessionCount, type Habit, type LogValue } from "@/lib/habits";
+import { SESSIONS_369, goalDir, isDone, isSkip, levelCount, sessionCount, type Habit, type LogValue } from "@/lib/habits";
 
 interface Props {
   habit: Habit;
@@ -96,7 +96,12 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, onChan
   // number
   const target = h.target ?? 0;
   const num = typeof value === "number" ? value : undefined;
-  const pct = target ? Math.min(100, Math.round(((num ?? 0) / target) * 100)) : num === undefined ? 0 : 100;
+  const down = goalDir(h) === "max";
+  // Lower-is-better goals show how close you are: goal / current, full once you reach it.
+  const pct = !target ? (num === undefined ? 0 : 100)
+    : down ? (num ? Math.min(100, Math.round((target / num) * 100)) : 0)
+    : Math.min(100, Math.round(((num ?? 0) / target) * 100));
+  const gap = down && target && num !== undefined && num > target ? ` · ${Math.round((num - target) * 10) / 10} to go` : "";
   const commit = () => {
     const t = text.trim();
     if (t === "") { if (num !== undefined) onChange(null); return; }
@@ -108,7 +113,7 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, onChan
       <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle ${h.name}`} className="dot" onClick={() => onChange((value !== undefined) ? null : (target > 0 ? target : 1))}>✓</button>
       <span>
         <span className="name">{h.name}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}
-        <span className="sub">{skipped ? "Rest day · streak kept" : target ? `Goal ${target.toLocaleString("en-IN")} ${h.unit ?? ""}` : "No goal set: any number counts as done"}{streakText}</span>
+        <span className="sub">{skipped ? "Rest day · streak kept" : target ? `Goal ${down ? "at most " : ""}${target.toLocaleString("en-IN")} ${h.unit ?? ""}${gap}` : "No goal set: any number counts as done"}{streakText}</span>
         <span className="bar"><i style={{ width: `${pct}%` }} /></span>
       </span>
       <span className="ctl">

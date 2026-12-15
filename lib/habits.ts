@@ -13,6 +13,8 @@ export interface Habit {
   cue?: string | null;
   /** Apple Health metric this habit is filled from (see HEALTH_METRICS), set by the iPhone Shortcut. */
   health_key?: string | null;
+  /** "min": reach at least the goal. "max": stay at or below it. Null means guess from the name and unit. */
+  goal_dir?: "min" | "max" | null;
   position: number;
 }
 
@@ -53,6 +55,12 @@ export const SESSIONS_369 = [
   { key: "e", big: "9×", label: "Evening" },
 ] as const;
 
+/** Weight-like goals (kg, lb) are met by getting down to the number; everything else by reaching it. */
+export function goalDir(h: Habit): "min" | "max" {
+  if (h.goal_dir) return h.goal_dir;
+  return /^(kg|lb|lbs)$/i.test((h.unit ?? "").trim()) || /weight|waist|body ?fat/i.test(h.name) ? "max" : "min";
+}
+
 export const isSkip = (v: LogValue | undefined): boolean => v === "skip";
 
 export function levelCount(h: Habit, v: LogValue | undefined): number {
@@ -76,7 +84,7 @@ export function isDone(h: Habit, v: LogValue | undefined): boolean {
     case "check": return !!v;
     case "369": return sessionCount(v) === 3;
     case "levels": return levelCount(h, v) >= (h.levels ?? 4);
-    case "number": return typeof v === "number" && (h.target ? v >= h.target : v > 0);
+    case "number": return typeof v === "number" && (h.target ? (goalDir(h) === "max" ? v > 0 && v <= h.target : v >= h.target) : v > 0);
   }
 }
 
