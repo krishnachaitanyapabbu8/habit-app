@@ -74,7 +74,7 @@ export function isDone(h: Habit, v: LogValue | undefined): boolean {
     case "check": return !!v;
     case "369": return sessionCount(v) === 3;
     case "levels": return levelCount(h, v) >= (h.levels ?? 4);
-    case "number": return typeof v === "number" && v >= (h.target ?? 0);
+    case "number": return typeof v === "number" && (h.target ? v >= h.target : v > 0);
   }
 }
 

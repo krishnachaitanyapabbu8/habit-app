@@ -53,7 +53,7 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, onChan
     };
     return (
       <div className={`${cls} wide`}>
-        <span className="dot" aria-hidden="true">✓</span>
+        <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle ${h.name}`} className="dot" onClick={() => onChange((done || skipped || sessionCount(value) > 0) ? null : ({ m: 1, a: 1, e: 1 }))}>✓</button>
         <span><span className="name">{h.name}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}<span className="sub">{skipped ? "Rest day · streak kept" : <>3-6-9 · {sessionCount(value)} of 3 sessions{streakText}</>}</span></span>
         <span className="ctl">
           {SESSIONS_369.map((s) => (
@@ -79,7 +79,7 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, onChan
     };
     return (
       <div className={`${cls} wide`}>
-        <span className="dot" aria-hidden="true">✓</span>
+        <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle ${h.name}`} className="dot" onClick={() => onChange((done || skipped || levelCount(h, value) > 0) ? null : (all))}>✓</button>
         <span><span className="name">{h.name}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}<span className="sub">{skipped ? "Rest day · streak kept" : <>{levelCount(h, value)} of {L}{h.unit ?? ""}{streakText}</>}</span></span>
         <span className="ctl">
           {Array.from({ length: L }, (_, n) => n + 1).map((i) => (
@@ -105,7 +105,7 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, onChan
   };
   return (
     <div className={cls}>
-      <span className="dot" aria-hidden="true">✓</span>
+      <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle ${h.name}`} className="dot" onClick={() => onChange((value !== undefined) ? null : (target > 0 ? target : 1))}>✓</button>
       <span>
         <span className="name">{h.name}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}
         <span className="sub">{skipped ? "Rest day · streak kept" : target ? `Goal ${target.toLocaleString("en-IN")} ${h.unit ?? ""}` : "No goal set: any number counts as done"}{streakText}</span>
