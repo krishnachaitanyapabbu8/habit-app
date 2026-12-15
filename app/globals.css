@@ -201,3 +201,10 @@ code{font-family:var(--mono);font-size:.85em}
 .ttable{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}
 .ttable th,.ttable td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
 .ttable td:last-child,.ttable th:last-child{text-align:right;font-family:var(--mono)}
+
+.tbar{fill:var(--accent)}
+.tbar.part{opacity:.55}
+.tbar.on{fill:var(--good)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:.8rem}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
