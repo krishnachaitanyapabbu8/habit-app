@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { todayKey } from "@/lib/dates";
 import { loadAll, saveLog, saveNote, updateSettings, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, savePositions, type AppData } from "@/lib/data";
-import { HEALTH_METRICS, isDone, isSkip, streak, withRestDays, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
+import { HEALTH_METRICS, isDone, isSkip, streak, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
 import EditHabits from "./EditHabits";
@@ -91,12 +91,6 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
     queue.current = queue.current.then(fn).catch((e) => { setErr(message(e)); reload(); });
   }, [reload]);
 
-  /** Logs with rest days of workout plans filled in as skipped, so every screen treats them as blank. */
-  const viewLogs = useMemo(
-    () => (data ? withRestDays(data.habits, data.logs, data.settings.challenge_start, today) : {}),
-    [data, today],
-  );
-
   const patch = (fn: (d: AppData) => AppData) => setData((d) => (d ? fn(d) : d));
 
   /* ---------- journal, settings, export ---------- */
@@ -156,9 +150,9 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
       try { navigator.vibrate?.(8); } catch { /* not supported */ }
       if (date === today) {
         const nextLogs = { ...cur.logs, [date]: { ...(cur.logs[date] ?? {}), [h.id]: v } };
-        const after = streak(h, withRestDays(cur.habits, nextLogs, cur.settings.challenge_start, today), today);
+        const after = streak(h, nextLogs, today);
 
-        if (after > streak(h, withRestDays(cur.habits, cur.logs, cur.settings.challenge_start, today), today) && MILESTONES.includes(after)) setToast(`🔥 ${after}-day streak: ${h.name}`);
+        if (after > streak(h, cur.logs, today) && MILESTONES.includes(after)) setToast(`🔥 ${after}-day streak: ${h.name}`);
       }
     }
     patch((d) => {
@@ -270,12 +264,12 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
           </nav>
 
           {tab === "habits" && !editing && (
-            <HabitsView habits={data.habits} logs={viewLogs} settings={data.settings} notes={data.notes} notesReady={data.notesReady} onNote={onNote} today={today} sel={sel} setSel={setSel} onLog={onLog} onEdit={() => setEditing(true)} />
+            <HabitsView habits={data.habits} logs={data.logs} settings={data.settings} notes={data.notes} notesReady={data.notesReady} onNote={onNote} today={today} sel={sel} setSel={setSel} onLog={onLog} onEdit={() => setEditing(true)} />
           )}
           {tab === "habits" && editing && (
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} planReady={data.planReady} />
           )}
-          {tab === "insights" && <InsightsView habits={data.habits} logs={viewLogs} notes={data.notes} settings={data.settings} today={today} />}
+          {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
           {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
             <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} />

@@ -1,9 +1,11 @@
-import { addDays, dowIndex } from "./dates";
+import { addDays } from "./dates";
 
 export type HabitType = "check" | "369" | "levels" | "number";
 
-/** Weekly workout plan: keys "0" (Monday) to "6" (Sunday). A day with no exercises is a rest day. */
-export type Plan = Record<string, { title: string; items: string[] }>;
+/** A named workout and its exercises, e.g. Upper. */
+export interface Workout { name: string; items: string[] }
+/** Rotation of workouts, in order. Today's pick is stored in the day's log; "skip" means a rest day. */
+export interface Plan { workouts: Workout[] }
 
 export interface Habit {
   id: string;
@@ -56,30 +58,29 @@ export const SESSIONS_369 = [
   { key: "e", big: "9×", label: "Evening" },
 ] as const;
 
-/** The workout planned for a date, or null on a rest day (or when the habit has no plan). */
-export function planFor(h: Habit, date: string): { title: string; items: string[] } | null {
-  if (!h.plan) return null;
-  const p = h.plan[String(dowIndex(date))];
-  const items = (p?.items ?? []).map((s) => s.trim()).filter(Boolean);
-  return items.length ? { title: p?.title?.trim() ?? "", items } : null;
+export function workouts(h: Habit): Workout[] {
+  const w = h.plan?.workouts;
+  return Array.isArray(w) ? w.map((x) => ({ name: (x.name ?? "").trim() || "Workout", items: (x.items ?? []).map((i) => i.trim()).filter(Boolean) })) : [];
 }
 
-/**
- * Fills "skip" for rest days of workout habits so streaks, scores and charts treat them as blank.
- * Anything you logged yourself on that day is kept.
- */
-export function withRestDays(habits: Habit[], logs: Logs, from: string, to: string): Logs {
-  const planned = habits.filter((h) => h.plan);
-  if (!planned.length) return logs;
-  const out: Logs = { ...logs };
-  const first = [from, ...Object.keys(logs)].sort()[0];
-  let k = first;
-  for (let i = 0; i < 1000 && k <= to; i++, k = addDays(k, 1)) {
-    for (const h of planned) {
-      if (logs[k]?.[h.id] === undefined && !planFor(h, k)) out[k] = { ...(out[k] ?? {}), [h.id]: "skip" };
-    }
+/** The workout picked for a day (stored as w = index + 1), if it still exists in the plan. */
+export function chosenWorkout(h: Habit, v: LogValue | undefined): { index: number; workout: Workout } | null {
+  if (!v || typeof v !== "object") return null;
+  const index = (v.w ?? 0) - 1;
+  const workout = workouts(h)[index];
+  return workout ? { index, workout } : null;
+}
+
+/** The workout that follows the most recent one you picked. Rest days do not move the rotation. */
+export function nextWorkout(h: Habit, logs: Logs, date: string): number {
+  const n = workouts(h).length;
+  if (!n) return 0;
+  let k = addDays(date, -1);
+  for (let i = 0; i < 60; i++, k = addDays(k, -1)) {
+    const v = logs[k]?.[h.id];
+    if (v && typeof v === "object" && (v.w ?? 0) > 0) return v.w % n;
   }
-  return out;
+  return 0;
 }
 
 export const isSkip = (v: LogValue | undefined): boolean => v === "skip";
@@ -102,8 +103,9 @@ export function sessionCount(v: LogValue | undefined): number {
 export function isDone(h: Habit, v: LogValue | undefined): boolean {
   if (v === undefined || v === null || v === "skip") return false;
   if (h.plan && typeof v === "object") {
-    const ticked = Object.keys(v).filter((k) => k !== "n" && v[k]).length;
-    return (v.n ?? 0) > 0 && ticked >= (v.n ?? 0);
+    const n = v.n ?? 0;
+    const ticked = Object.keys(v).filter((k) => k !== "n" && k !== "w" && v[k]).length;
+    return n > 0 && ticked >= n;
   }
   switch (h.type) {
     case "check": return !!v;

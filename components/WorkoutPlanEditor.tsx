@@ -3,46 +3,55 @@
 import { useState } from "react";
 import type { Plan } from "@/lib/habits";
 
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-interface Draft { title: string; text: string }
+interface Draft { name: string; text: string }
 
 const toDrafts = (plan: Plan | null): Draft[] =>
-  DAYS.map((_, i) => ({ title: plan?.[String(i)]?.title ?? "", text: (plan?.[String(i)]?.items ?? []).join("\n") }));
+  plan?.workouts?.length
+    ? plan.workouts.map((w) => ({ name: w.name, text: w.items.join("\n") }))
+    : [{ name: "Upper", text: "" }, { name: "Lower", text: "" }];
 
-/** One title and one exercise per line for each weekday. A day left empty is a rest day. */
+/** The rotation of workouts. Order matters: after you do one, the next in the list is suggested. */
 export default function WorkoutPlanEditor({ plan, onSave }: { plan: Plan | null; onSave: (plan: Plan | null) => void }) {
-  const [days, setDays] = useState<Draft[]>(() => toDrafts(plan));
+  const [list, setList] = useState<Draft[]>(() => toDrafts(plan));
   const [saved, setSaved] = useState(false);
 
-  const set = (i: number, patch: Partial<Draft>) => {
-    setDays(days.map((d, j) => (j === i ? { ...d, ...patch } : d)));
-    setSaved(false);
+  const change = (next: Draft[]) => { setList(next); setSaved(false); };
+  const set = (i: number, patch: Partial<Draft>) => change(list.map((d, j) => (j === i ? { ...d, ...patch } : d)));
+  const move = (i: number, by: number) => {
+    const j = i + by;
+    if (j < 0 || j >= list.length) return;
+    const next = [...list];
+    [next[i], next[j]] = [next[j], next[i]];
+    change(next);
   };
 
   function save() {
-    const out: Plan = {};
-    days.forEach((d, i) => {
-      const items = d.text.split("\n").map((s) => s.trim()).filter(Boolean);
-      if (items.length) out[String(i)] = { title: d.title.trim(), items };
-    });
-    onSave(Object.keys(out).length ? out : null);
+    const workouts = list
+      .map((d) => ({ name: d.name.trim() || "Workout", items: d.text.split("\n").map((s) => s.trim()).filter(Boolean) }))
+      .filter((w) => w.items.length);
+    onSave(workouts.length ? { workouts } : null);
     setSaved(true);
   }
 
   return (
     <div className="plan">
-      <p className="hint">Type one exercise per line, with sets and reps if you like (for example “Bench press 4×8”). Leave a day empty for a rest day: it shows blank and is not counted.</p>
-      {DAYS.map((name, i) => (
-        <div className="pday" key={name}>
-          <b>{name}{!days[i].text.trim() ? " · rest day" : ""}</b>
-          <input aria-label={`${name} workout name`} placeholder="Workout name (Push, Legs…)" maxLength={40} value={days[i].title} onChange={(e) => set(i, { title: e.target.value })} />
-          <textarea aria-label={`${name} exercises`} placeholder={"Bench press 4×8\nIncline dumbbell press 3×10"} value={days[i].text} onChange={(e) => set(i, { text: e.target.value })} />
+      <p className="hint">Add each workout (Upper, Lower…) with one exercise per line, sets and reps included if you like. The order is your rotation: after you do one, the next is suggested. You choose rest days from the Gym row.</p>
+      {list.map((d, i) => (
+        <div className="pday" key={i}>
+          <div className="btnrow">
+            <b>Workout {i + 1}</b>
+            <button type="button" className="mini" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+            <button type="button" className="mini" aria-label="Move down" disabled={i === list.length - 1} onClick={() => move(i, 1)}>↓</button>
+            {list.length > 1 && <button type="button" className="mini" onClick={() => change(list.filter((_, j) => j !== i))}>Remove</button>}
+          </div>
+          <input aria-label={`Workout ${i + 1} name`} placeholder="Name (Upper, Lower, Push…)" maxLength={40} value={d.name} onChange={(e) => set(i, { name: e.target.value })} />
+          <textarea aria-label={`Workout ${i + 1} exercises`} placeholder={"Bench press 4×8\nRow 3×10"} value={d.text} onChange={(e) => set(i, { text: e.target.value })} />
         </div>
       ))}
       <div className="btnrow">
-        <button type="button" className="primary" onClick={save}>Save plan</button>
-        {plan && <button type="button" className="mini" onClick={() => { if (window.confirm("Remove the workout plan? Gym goes back to a simple tick.")) { onSave(null); setDays(toDrafts(null)); } }}>Remove plan</button>}
+        <button type="button" className="mini" onClick={() => change([...list, { name: "", text: "" }])}>Add workout</button>
+        <button type="button" className="primary" onClick={save}>Save workouts</button>
+        {plan && <button type="button" className="mini" onClick={() => { if (window.confirm("Remove all workouts? Gym goes back to a simple tick.")) { onSave(null); setList(toDrafts(null)); } }}>Remove all</button>}
         {saved && <span className="hint" role="status">Saved</span>}
       </div>
     </div>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SESSIONS_369, isDone, isSkip, levelCount, planFor, sessionCount, type Habit, type LogValue } from "@/lib/habits";
+import { SESSIONS_369, chosenWorkout, isDone, isSkip, levelCount, sessionCount, workouts, type Habit, type LogValue } from "@/lib/habits";
 
 interface Props {
   habit: Habit;
-  date: string;
+  /** Index of the workout the rotation suggests for this day. */
+  suggested: number;
   value: LogValue | undefined;
   streakDays: number;
   bestDays: number;
@@ -19,7 +20,7 @@ function asObject(v: LogValue | undefined, all: Record<string, number>): Record<
   return {};
 }
 
-export default function HabitRow({ habit: h, date, value, streakDays, bestDays, onChange }: Props) {
+export default function HabitRow({ habit: h, suggested, value, streakDays, bestDays, onChange }: Props) {
   const done = isDone(h, value);
   const skipped = isSkip(value);
   const best = bestDays > streakDays ? ` · best ${bestDays}` : "";
@@ -33,35 +34,67 @@ export default function HabitRow({ habit: h, date, value, streakDays, bestDays, 
   const [text, setText] = useState(typeof value === "number" ? String(value) : "");
   useEffect(() => { setText(typeof value === "number" ? String(value) : ""); }, [value]);
 
-  if (h.plan) {
-    const today = planFor(h, date);
-    if (!today) {
-      // Rest day: shown blank, not counted, never breaks the streak.
+  const ws = workouts(h);
+  if (h.plan && ws.length) {
+    const cue = h.cue ? <span className="cue">↳ {h.cue}</span> : null;
+    const start = (i: number) => onChange({ w: i + 1, n: ws[i].items.length });
+    const pick = (v: string) => {
+      if (v === "rest") onChange("skip");
+      else if (v === "none") onChange(null);
+      else if (v !== "") start(Number(v));
+    };
+    if (skipped) {
       return (
-        <div className={`row rest${value !== undefined && value !== "skip" ? " done" : ""}`}>
+        <div className="row rest">
           <span className="dot" aria-hidden="true">·</span>
           <span><span className="name">{h.name}</span><span className="sub">Rest day · not counted</span></span>
+          <span className="ctl">{skipBtn}</span>
         </div>
       );
     }
-    const items = today.items;
-    const all: Record<string, number> = { n: items.length };
+    const chosen = chosenWorkout(h, value);
+    if (!chosen) {
+      const sug = ws[suggested] ?? ws[0];
+      return (
+        <div className={`${cls} wide`}>
+          <span className="dot" aria-hidden="true">✓</span>
+          <span><span className="name">{h.name}</span>{cue}<span className="sub">Pick today's workout{streakText}</span></span>
+          <span className="ctl wpick">
+            <button type="button" className="primary" onClick={() => start(ws.indexOf(sug))}>Start {sug.name}</button>
+            <select aria-label={`Choose a workout for ${h.name}`} value="" onChange={(e) => pick(e.target.value)}>
+              <option value="">Other…</option>
+              {ws.map((w, i) => <option key={i} value={i}>{w.name}{i === suggested ? " (next)" : ""}</option>)}
+              <option value="rest">Rest day</option>
+            </select>
+          </span>
+        </div>
+      );
+    }
+    const items = chosen.workout.items;
+    const base: Record<string, number> = { w: chosen.index + 1, n: items.length };
+    const all: Record<string, number> = { ...base };
     items.forEach((_, i) => { all[String(i)] = 1; });
     const cur = asObject(value, all);
-    const ticked = Object.keys(cur).filter((k) => k !== "n" && cur[k]).length;
+    cur.w = base.w;
+    cur.n = base.n;
+    const ticked = Object.keys(cur).filter((k) => k !== "n" && k !== "w" && cur[k]).length;
     const toggle = (i: number) => {
       const k = String(i);
       if (cur[k]) delete cur[k]; else cur[k] = 1;
-      cur.n = items.length;
-      onChange(Object.keys(cur).some((x) => x !== "n") ? cur : null);
+      onChange(cur);
     };
     return (
       <div className={`${cls} wide`}>
-        <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle all of ${h.name}`} className="dot" onClick={() => onChange(done || skipped || ticked > 0 ? null : all)}>✓</button>
+        <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle all of ${chosen.workout.name}`} className="dot" onClick={() => onChange(done || ticked > 0 ? base : all)}>✓</button>
         <span>
-          <span className="name">{h.name}{today.title ? ` · ${today.title}` : ""}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}
-          <span className="sub">{skipped ? "Rest day · streak kept" : <>{ticked} of {items.length} exercises{streakText}</>}</span>
+          <span className="name">{h.name} · {chosen.workout.name}</span>{cue}
+          <span className="sub">{ticked} of {items.length} exercises{streakText}</span>
         </span>
+        <select className="wchange" aria-label={`Change ${h.name} workout`} value={chosen.index} onChange={(e) => pick(e.target.value)}>
+          {ws.map((w, i) => <option key={i} value={i}>{w.name}</option>)}
+          <option value="rest">Rest day</option>
+          <option value="none">Not picked</option>
+        </select>
         <details className="exlist" open={ticked > 0 && !done}>
           <summary>Exercises</summary>
           <div className="exitems">
@@ -73,7 +106,6 @@ export default function HabitRow({ habit: h, date, value, streakDays, bestDays, 
             ))}
           </div>
         </details>
-        <span className="ctl">{skipBtn}</span>
       </div>
     );
   }

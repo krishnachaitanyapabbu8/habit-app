@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { addDays, dayNum, diff, dow, longLabel } from "@/lib/dates";
-import { bestStreak, isDone, isSkip, streak, type Habit, type LogValue, type Logs, type Notes, type Settings } from "@/lib/habits";
+import { bestStreak, isDone, isSkip, nextWorkout, streak, type Habit, type LogValue, type Logs, type Notes, type Settings } from "@/lib/habits";
 import HabitRow from "./HabitRow";
 import Journal from "./Journal";
 import Confetti from "./Confetti";
@@ -62,7 +62,7 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
   const open = habits.filter(isOpen);
   const finished = habits.filter((h) => !isOpen(h));
   const renderRow = (h: Habit) => (
-    <HabitRow key={h.id} habit={h} date={sel} value={logs[sel]?.[h.id]} streakDays={streak(h, logs, today)} bestDays={bestStreak(h, logs, today)} onChange={(v) => onLog(h, sel, v)} />
+    <HabitRow key={h.id} habit={h} suggested={h.plan ? nextWorkout(h, logs, sel) : 0} value={logs[sel]?.[h.id]} streakDays={streak(h, logs, today)} bestDays={bestStreak(h, logs, today)} onChange={(v) => onLog(h, sel, v)} />
   );
 
   const span = diff(settings.challenge_start, settings.wedding_date) + 1;

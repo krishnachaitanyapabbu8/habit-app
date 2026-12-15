@@ -326,3 +326,8 @@ details.vision>.goals{padding-left:20px}
 .plan textarea{min-height:64px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);resize:vertical;width:100%}
 .plan input{width:100%}
 .plan .btnrow{align-items:center}
+
+.wpick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wpick select,.wchange{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px}
+.wchange{grid-column:1/-1;justify-self:start}
+.pday .btnrow{gap:6px}

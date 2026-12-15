@@ -69,7 +69,7 @@ export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorde
             <button className="x" aria-label={`Delete ${h.name}`} onClick={() => onDelete(h)}>✕</button>
             {h.type === "check" && (
               <details className="planbox">
-                <summary>{h.plan ? "Workout plan: on" : "Workout plan (optional)"}</summary>
+                <summary>{h.plan ? "Workouts: on" : "Workouts (optional)"}</summary>
                 {planReady ? (
                   <WorkoutPlanEditor plan={h.plan ?? null} onSave={(plan) => onUpdate(h.id, { plan })} />
                 ) : (
