@@ -55,10 +55,19 @@ export const SESSIONS_369 = [
   { key: "e", big: "9×", label: "Evening" },
 ] as const;
 
-/** Weight-like goals (kg, lb) are met by getting down to the number; everything else by reaching it. */
+/** Weight-like goals (kg, lb) are a target to get down to; everything else is a daily amount to reach. */
 export function goalDir(h: Habit): "min" | "max" {
   if (h.goal_dir) return h.goal_dir;
   return /^(kg|lb|lbs)$/i.test((h.unit ?? "").trim()) || /weight|waist|body ?fat/i.test(h.name) ? "max" : "min";
+}
+
+/** The first number ever logged for a habit, used as the starting point for "down to" targets. */
+export function firstValue(h: Habit, logs: Logs): number | null {
+  for (const k of Object.keys(logs).sort()) {
+    const v = logs[k]?.[h.id];
+    if (typeof v === "number" && v > 0) return v;
+  }
+  return null;
 }
 
 export const isSkip = (v: LogValue | undefined): boolean => v === "skip";
@@ -84,7 +93,10 @@ export function isDone(h: Habit, v: LogValue | undefined): boolean {
     case "check": return !!v;
     case "369": return sessionCount(v) === 3;
     case "levels": return levelCount(h, v) >= (h.levels ?? 4);
-    case "number": return typeof v === "number" && (h.target ? (goalDir(h) === "max" ? v > 0 && v <= h.target : v >= h.target) : v > 0);
+    case "number":
+      // Lower-is-better goals (weight) are a target to reach over time, so logging a value is the daily tick.
+      if (typeof v !== "number") return false;
+      return goalDir(h) === "max" || !h.target ? v > 0 : v >= h.target;
   }
 }
 

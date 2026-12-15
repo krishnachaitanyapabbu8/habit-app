@@ -58,13 +58,13 @@ export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorde
                 onBlur={(e) => { const n = Math.max(1, Math.min(12, Math.round(Number(e.target.value)) || 4)); if (n !== h.levels) onUpdate(h.id, { levels: n }); }} />
             )}
             {h.type === "number" && (
-              <input key={`t-${h.id}-${h.target}`} type="number" min={0} step="any" aria-label="Daily goal" title="Daily goal. Leave empty to just log a number." placeholder="Daily goal" defaultValue={h.target ? h.target : ""}
+              <input key={`t-${h.id}-${h.target}`} type="number" min={0} step="any" aria-label={goalDir(h) === "max" ? "Target" : "Daily goal"} title={goalDir(h) === "max" ? "Target to get down to, for example 72. Logging your weight each day is the daily tick." : "Daily goal. Leave empty to just log a number."} placeholder={goalDir(h) === "max" ? "Target, e.g. 72" : "Daily goal"} defaultValue={h.target ? h.target : ""}
                 onBlur={(e) => { const n = Number(e.target.value) || 0; if (n !== (h.target ?? 0)) onUpdate(h.id, { target: n }); }} />
             )}
             {h.type === "number" && dirReady && (
               <select aria-label="Goal direction" value={goalDir(h)} onChange={(e) => onUpdate(h.id, { goal_dir: e.target.value as "min" | "max" })}>
-                <option value="min">At least</option>
-                <option value="max">At most</option>
+                <option value="min">Daily goal</option>
+                <option value="max">Target (down to)</option>
               </select>
             )}
             {(h.type === "levels" || h.type === "number") && (

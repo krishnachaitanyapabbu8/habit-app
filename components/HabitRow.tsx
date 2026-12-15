@@ -8,6 +8,8 @@ interface Props {
   value: LogValue | undefined;
   streakDays: number;
   bestDays: number;
+  /** First logged value, for progress toward a "down to" target. */
+  startValue?: number | null;
   onChange: (v: LogValue | null) => void;
 }
 
@@ -18,7 +20,7 @@ function asObject(v: LogValue | undefined, all: Record<string, number>): Record<
   return {};
 }
 
-export default function HabitRow({ habit: h, value, streakDays, bestDays, onChange }: Props) {
+export default function HabitRow({ habit: h, value, streakDays, bestDays, startValue, onChange }: Props) {
   const done = isDone(h, value);
   const skipped = isSkip(value);
   const best = bestDays > streakDays ? ` · best ${bestDays}` : "";
@@ -97,11 +99,14 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, onChan
   const target = h.target ?? 0;
   const num = typeof value === "number" ? value : undefined;
   const down = goalDir(h) === "max";
-  // Lower-is-better goals show how close you are: goal / current, full once you reach it.
+  // "Down to" targets (weight): progress runs from your first logged value to the target.
   const pct = !target ? (num === undefined ? 0 : 100)
-    : down ? (num ? Math.min(100, Math.round((target / num) * 100)) : 0)
-    : Math.min(100, Math.round(((num ?? 0) / target) * 100));
-  const gap = down && target && num !== undefined && num > target ? ` · ${Math.round((num - target) * 10) / 10} to go` : "";
+    : down
+      ? num === undefined ? 0
+        : num <= target ? 100
+        : startValue && startValue > target ? Math.max(0, Math.min(100, Math.round(((startValue - num) / (startValue - target)) * 100))) : 0
+      : Math.min(100, Math.round(((num ?? 0) / target) * 100));
+  const gap = down && target && num !== undefined ? (num > target ? ` · ${Math.round((num - target) * 10) / 10} to go` : " · reached") : "";
   const commit = () => {
     const t = text.trim();
     if (t === "") { if (num !== undefined) onChange(null); return; }
@@ -113,7 +118,7 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, onChan
       <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle ${h.name}`} className="dot" onClick={() => onChange((value !== undefined) ? null : (target > 0 ? target : 1))}>✓</button>
       <span>
         <span className="name">{h.name}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}
-        <span className="sub">{skipped ? "Rest day · streak kept" : target ? `Goal ${down ? "at most " : ""}${target.toLocaleString("en-IN")} ${h.unit ?? ""}${gap}` : "No goal set: any number counts as done"}{streakText}</span>
+        <span className="sub">{skipped ? "Rest day · streak kept" : target ? `${down ? "Target" : "Goal"} ${target.toLocaleString("en-IN")} ${h.unit ?? ""}${gap}` : "Log daily"}{streakText}</span>
         <span className="bar"><i style={{ width: `${pct}%` }} /></span>
       </span>
       <span className="ctl">
