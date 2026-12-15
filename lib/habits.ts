@@ -11,6 +11,8 @@ export interface Habit {
   target: number | null;
   /** Habit-stacking cue, e.g. "After I wake up". Optional; absent until migration 003 is run. */
   cue?: string | null;
+  /** Apple Health metric this habit is filled from (see HEALTH_METRICS), set by the iPhone Shortcut. */
+  health_key?: string | null;
   position: number;
 }
 
@@ -28,6 +30,8 @@ export interface Settings {
   vision: string;
   identity: string;
   goals: string[];
+  /** Secret that lets the iPhone Shortcut write health numbers. Null until generated. */
+  sync_token: string | null;
 }
 
 /** A logged value: true (ticked), a number, an object of ticked parts, or "skip" (rest day, neither done nor missed). */
@@ -105,6 +109,16 @@ export function bestStreak(h: Habit, logs: Logs, today: string): number {
   }
   return best;
 }
+
+export const HEALTH_METRICS = [
+  { key: "steps", label: "Steps", habit: { name: "Steps", unit: "steps", target: 12000 } },
+  { key: "active_kcal", label: "Active calories", habit: { name: "Active calories", unit: "kcal", target: 500 } },
+  { key: "weight", label: "Weight", habit: { name: "Weight", unit: "kg", target: 0 } },
+  { key: "sleep_hours", label: "Sleep (hours)", habit: { name: "Sleep", unit: "hours", target: 7 } },
+  { key: "workout_min", label: "Workout minutes", habit: { name: "Workout", unit: "min", target: 30 } },
+  { key: "distance_km", label: "Distance (km)", habit: { name: "Distance", unit: "km", target: 5 } },
+  { key: "calories_in", label: "Calories eaten", habit: { name: "Calories eaten", unit: "kcal", target: 0 } },
+] as const;
 
 export const DEFAULT_HABITS: Omit<Habit, "id" | "position">[] = [
   { name: "Wake up at 6:30 AM", type: "check", levels: null, unit: null, target: null },

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Habit, HabitType } from "@/lib/habits";
+import { HEALTH_METRICS, type Habit, type HabitType } from "@/lib/habits";
 import { DragHandle, SortableList } from "./Sortable";
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
   onReorder: (next: Habit[]) => void;
   onClose: () => void;
   cuesReady: boolean;
+  syncReady: boolean;
 }
 
 const TYPES: { value: HabitType; label: string }[] = [
@@ -20,7 +21,7 @@ const TYPES: { value: HabitType; label: string }[] = [
   { value: "number", label: "Number" },
 ];
 
-export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorder, onClose, cuesReady }: Props) {
+export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorder, onClose, cuesReady, syncReady }: Props) {
   return (
     <section className="stack">
       <div className="head"><h2>Edit habits</h2><button className="link" onClick={onClose}>Done</button></div>
@@ -64,6 +65,12 @@ export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorde
                 onBlur={(e) => { const v = e.target.value.trim(); if (v !== (h.unit ?? "")) onUpdate(h.id, { unit: v || null }); }} />
             )}
             <button className="x" aria-label={`Delete ${h.name}`} onClick={() => onDelete(h)}>✕</button>
+            {syncReady && h.type === "number" && (
+              <select aria-label={`Fill ${h.name} from Apple Health`} value={h.health_key ?? ""} onChange={(e) => onUpdate(h.id, { health_key: e.target.value || null })}>
+                <option value="">Manual entry</option>
+                {HEALTH_METRICS.map((m) => <option key={m.key} value={m.key}>Health: {m.label}</option>)}
+              </select>
+            )}
             {cuesReady && (
               <input
                 key={`c-${h.id}-${h.cue ?? ""}`}

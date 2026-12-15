@@ -11,10 +11,12 @@ export interface AppData {
   notesReady: boolean;
   /** False until supabase/migration-003-vision-cues.sql has been run. */
   extrasReady: boolean;
+  /** False until supabase/migration-004-health-sync.sql has been run. */
+  syncReady: boolean;
 }
 
 const DEFAULT_DATES = { challenge_start: "2026-12-14", wedding_date: "2027-02-24" };
-const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [] };
+const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [], sync_token: null };
 
 function fail(e: { message: string } | null) {
   if (e) throw new Error(e.message);
@@ -95,7 +97,7 @@ export async function loadAll(): Promise<AppData> {
   for (const r of nt.error ? [] : nt.data ?? []) notes[r.log_date] = { note: r.note ?? "", mood: r.mood ?? null };
   return {
     habits: (h.data ?? []).map((r) => ({
-      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null,
+      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null, health_key: r.health_key ?? null,
     })) as Habit[],
     tasks: (t.data ?? []) as Task[],
     logs,
@@ -105,8 +107,10 @@ export async function loadAll(): Promise<AppData> {
       vision: st.data?.vision ?? "",
       identity: st.data?.identity ?? "",
       goals: Array.isArray(st.data?.goals) ? (st.data.goals as string[]) : [],
+      sync_token: st.data?.sync_token ?? null,
     },
     extrasReady: !!st.data && "vision" in st.data,
+    syncReady: !!st.data && "sync_token" in st.data,
     notes,
     notesReady: !nt.error,
   };
@@ -123,7 +127,7 @@ export async function saveLog(habitId: string, date: string, value: LogValue | n
 export async function addHabit(h: Omit<Habit, "id">): Promise<Habit> {
   const { data, error } = await sb().from("habits").insert(h).select("*").single();
   fail(error);
-  return { ...(data as Habit), cue: data?.cue ?? null };
+  return { ...(data as Habit), cue: data?.cue ?? null, health_key: data?.health_key ?? null };
 }
 export async function updateHabit(id: string, patch: Partial<Habit>): Promise<void> {
   fail((await sb().from("habits").update(patch).eq("id", id)).error);

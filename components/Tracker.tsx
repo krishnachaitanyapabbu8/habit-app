@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { todayKey } from "@/lib/dates";
 import { loadAll, saveLog, saveNote, updateSettings, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, savePositions, type AppData } from "@/lib/data";
-import { isDone, isSkip, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
+import { HEALTH_METRICS, isDone, isSkip, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
 import EditHabits from "./EditHabits";
@@ -93,6 +93,31 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
   const onUpdateSettings = (p: Partial<Settings>) => {
     patch((d) => ({ ...d, settings: { ...d.settings, ...p } }));
     run(() => updateSettings(p));
+  };
+
+  const onGenerateToken = () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    const sync_token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    onUpdateSettings({ sync_token });
+  };
+
+  /** Create the standard fitness habits, or link existing ones, so each Health metric has a habit to fill. */
+  const onAddFitness = () => {
+    run(async () => {
+      for (const m of HEALTH_METRICS) {
+        const d = dataRef.current;
+        if (!d || d.habits.some((h) => h.health_key === m.key)) continue;
+        const same = d.habits.find((h) => h.type === "number" && h.name.toLowerCase() === m.habit.name.toLowerCase());
+        if (same) {
+          await updateHabit(same.id, { health_key: m.key });
+          patch((x) => ({ ...x, habits: x.habits.map((h) => (h.id === same.id ? { ...h, health_key: m.key } : h)) }));
+          continue;
+        }
+        const position = d.habits.reduce((mx, h) => Math.max(mx, h.position), -1) + 1;
+        const h = await addHabit({ ...m.habit, type: "number", levels: null, position, cue: null, health_key: m.key });
+        patch((x) => ({ ...x, habits: [...x.habits, h] }));
+      }
+    });
   };
 
   const onExport = () => {
@@ -203,10 +228,10 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <HabitsView habits={data.habits} logs={data.logs} settings={data.settings} notes={data.notes} notesReady={data.notesReady} onNote={onNote} today={today} sel={sel} setSel={setSel} onLog={onLog} onEdit={() => setEditing(true)} />
           )}
           {tab === "habits" && editing && (
-            <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} />
+            <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
-          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} />}
+          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
             <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} />
           )}

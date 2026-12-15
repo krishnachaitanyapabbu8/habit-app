@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { diff } from "@/lib/dates";
 import type { Settings } from "@/lib/habits";
+import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase";
 import { canNotify, enableNotifications, loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 
 interface Props {
@@ -11,9 +12,12 @@ interface Props {
   onExport: () => void;
   onPrefs: (p: ReminderPrefs) => void;
   extrasReady: boolean;
+  syncReady: boolean;
+  onGenerateToken: () => void;
+  onAddFitness: () => void;
 }
 
-export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady }: Props) {
+export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, syncReady, onGenerateToken, onAddFitness }: Props) {
   const [start, setStart] = useState(settings.challenge_start);
   const [wedding, setWedding] = useState(settings.wedding_date);
   const [err, setErr] = useState<string | null>(null);
@@ -23,7 +27,17 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
   const [identity, setIdentity] = useState(settings.identity);
   const [goals, setGoals] = useState<string[]>([0, 1, 2].map((i) => settings.goals[i] ?? ""));
 
+  const [copied, setCopied] = useState<string | null>(null);
+
   useEffect(() => { setPrefs(loadPrefs()); }, []);
+
+  async function copy(label: string, text: string) {
+    try { await navigator.clipboard.writeText(text); setCopied(label); setTimeout(() => setCopied(null), 1500); } catch { setCopied("failed"); }
+  }
+
+  const token = settings.sync_token;
+  const endpoint = `${SUPABASE_URL}/rest/v1/rpc/sync_health`;
+  const body = `{"p_token":"${token ?? "YOUR-TOKEN"}","p_date":"DATE","p_metrics":{"steps":STEPS,"active_kcal":CALORIES}}`;
 
   function commit(next: { challenge_start: string; wedding_date: string }) {
     if (!next.challenge_start || !next.wedding_date) return;
@@ -67,6 +81,45 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
         {goals.map((g, i) => (
           <input key={i} aria-label={`Goal ${i + 1}`} maxLength={100} disabled={!extrasReady} placeholder={["Reach my target weight", "Train 5 days a week", "Be asleep by 10:30 pm"][i]} value={g} onChange={(e) => setGoals(goals.map((x, j) => (j === i ? e.target.value : x)))} onBlur={saveGoals} />
         ))}
+      </div>
+
+      <h2>Apple Health sync</h2>
+      <div className="card form">
+        {!syncReady ? (
+          <p className="hint bad">To turn this on, run supabase/migration-004-health-sync.sql in Supabase, then reload.</p>
+        ) : (
+          <>
+            <p className="hint">An iPhone Shortcut reads Steps, Active calories and more from Apple Health each evening and sends them here. No extra app needed.</p>
+            <button type="button" className="mini" onClick={onAddFitness}>Add fitness habits (steps, calories, sleep…)</button>
+            {!token ? (
+              <button type="button" className="primary" onClick={onGenerateToken}>Generate my sync token</button>
+            ) : (
+              <>
+                <span className="lbl">Your secret token (anyone with it can write your health numbers; keep it private)</span>
+                <code className="snip">{token}</code>
+                <div className="btnrow">
+                  <button type="button" className="mini" onClick={() => copy("token", token)}>{copied === "token" ? "Copied" : "Copy token"}</button>
+                  <button type="button" className="mini" onClick={() => copy("url", endpoint)}>{copied === "url" ? "Copied" : "Copy URL"}</button>
+                  <button type="button" className="mini" onClick={() => copy("key", SUPABASE_KEY)}>{copied === "key" ? "Copied" : "Copy API key"}</button>
+                  <button type="button" className="mini" onClick={() => copy("body", body)}>{copied === "body" ? "Copied" : "Copy body template"}</button>
+                </div>
+                <details className="doneBox">
+                  <summary>Shortcut setup steps</summary>
+                  <ol className="steps">
+                    <li>Open <b>Shortcuts</b> on your iPhone, go to <b>Automation → New → Time of Day</b>, pick about 9:00 PM, Daily, and choose <b>Run Immediately</b>.</li>
+                    <li>Add <b>Find Health Samples</b>: Type <i>Steps</i>, Start Date is <i>today</i>. Then add <b>Calculate Statistics → Sum</b>. Name the result <i>Steps</i>.</li>
+                    <li>Repeat for <i>Active Energy</i> (name it <i>Calories</i>). Add more for sleep, workouts or weight if you linked those habits.</li>
+                    <li>Add <b>Format Date</b> on Current Date with custom format <code>yyyy-MM-dd</code>.</li>
+                    <li>Add a <b>Text</b> action with the body template, replacing DATE, STEPS and CALORIES with the matching variables.</li>
+                    <li>Add <b>Get Contents of URL</b> with the URL above, Method <b>POST</b>, Request Body <b>File</b> set to the Text. Headers: <code>apikey</code> = your API key, <code>Content-Type</code> = <code>application/json</code>.</li>
+                    <li>Run the Shortcut once by hand. A reply of <code>2</code> (or the number of linked habits) means it worked, and the numbers appear on your habits.</li>
+                  </ol>
+                </details>
+                <button type="button" className="link" onClick={() => { if (window.confirm("Generate a new token? The old one stops working, so update your Shortcut.")) onGenerateToken(); }}>Regenerate token</button>
+              </>
+            )}
+          </>
+        )}
       </div>
 
       <h2>Challenge</h2>
