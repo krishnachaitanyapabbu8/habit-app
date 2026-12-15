@@ -17,6 +17,10 @@ export interface AppData {
   labelReady: boolean;
   /** True for a brand-new account that has not been through onboarding yet. */
   needsSetup: boolean;
+  /** Display name from the profiles table; null until set. */
+  name: string | null;
+  /** False until supabase/migration-006-profiles.sql has been run. */
+  profileReady: boolean;
 }
 
 const DEFAULT_DATES = { challenge_start: "2026-12-14", wedding_date: "2027-02-24" };
@@ -42,10 +46,11 @@ async function fetchLogs(): Promise<Logs> {
   return logs;
 }
 
-export interface SetupInput { challenge_start: string; wedding_date: string; goal_label: string; starter: boolean }
+export interface SetupInput { challenge_start: string; wedding_date: string; goal_label: string; starter: boolean; name: string }
 
 /** Onboarding: create the settings row (the lock against double setup) and, if asked, the starter habits. */
 export async function completeSetup(o: SetupInput): Promise<void> {
+  if (o.name) await saveName(o.name).catch(() => {}); // profile is optional; never block setup on it
   const row = { challenge_start: o.challenge_start, wedding_date: o.wedding_date };
   let { error } = await sb().from("settings").insert({ ...row, goal_label: o.goal_label });
   if (error && error.code !== "23505") ({ error } = await sb().from("settings").insert(row)); // goal_label column not added yet
@@ -72,14 +77,15 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true,
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, name: null, profileReady: true,
     };
   }
-  const [h, t, logs, nt] = await Promise.all([
+  const [h, t, logs, nt, pr] = await Promise.all([
     s.from("habits").select("*").order("position"),
     s.from("tasks").select("id, title, due_date, done, position").order("position"),
     fetchLogs(),
     s.from("day_notes").select("log_date, note, mood"),
+    s.from("profiles").select("display_name").maybeSingle(),
   ]);
   fail(h.error);
   fail(t.error);
@@ -104,9 +110,18 @@ export async function loadAll(): Promise<AppData> {
     syncReady: "sync_token" in st.data,
     labelReady: "goal_label" in st.data,
     needsSetup: false,
+    name: pr.error ? null : pr.data?.display_name ?? null,
+    profileReady: !pr.error,
     notes,
     notesReady: !nt.error,
   };
+}
+
+export async function saveName(name: string): Promise<void> {
+  const { data } = await sb().auth.getSession();
+  const user = data.session?.user;
+  if (!user) throw new Error("Not signed in");
+  fail((await sb().from("profiles").upsert({ id: user.id, email: user.email, display_name: name || null }, { onConflict: "id" })).error);
 }
 
 export async function saveLog(habitId: string, date: string, value: LogValue | null): Promise<void> {

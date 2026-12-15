@@ -14,17 +14,21 @@ interface Props {
   extrasReady: boolean;
   syncReady: boolean;
   labelReady: boolean;
+  name: string | null;
+  profileReady: boolean;
+  onUpdateName: (name: string) => void;
   onGenerateToken: () => void;
   onAddFitness: () => void;
 }
 
-export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, syncReady, onGenerateToken, onAddFitness }: Props) {
+export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, name, profileReady, onUpdateName, syncReady, onGenerateToken, onAddFitness }: Props) {
   const [start, setStart] = useState(settings.challenge_start);
   const [wedding, setWedding] = useState(settings.wedding_date);
   const [err, setErr] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<ReminderPrefs>({ on: false, time: "20:00", lastSent: "" });
   const [note, setNote] = useState<string | null>(null);
   const [vision, setVision] = useState(settings.vision);
+  const [nm, setNm] = useState(name ?? "");
   const [identity, setIdentity] = useState(settings.identity);
   const [label, setLabel] = useState(settings.goal_label ?? "");
   const [goals, setGoals] = useState<string[]>([0, 1, 2].map((i) => settings.goals[i] ?? ""));
@@ -72,6 +76,13 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
 
   return (
     <section className="stack">
+      <h2>Profile</h2>
+      <div className="card form">
+        {!profileReady && <p className="hint bad">To save your name, run supabase/migration-006-profiles.sql in Supabase, then reload.</p>}
+        <label htmlFor="nm">Your name</label>
+        <input id="nm" maxLength={60} disabled={!profileReady} autoComplete="given-name" value={nm} onChange={(e) => setNm(e.target.value)} onBlur={() => nm.trim() !== (name ?? "") && onUpdateName(nm.trim())} />
+      </div>
+
       <h2>Vision and goals</h2>
       <div className="card form">
         {!extrasReady && <p className="hint bad">To save these, run supabase/migration-003-vision-cues.sql in Supabase, then reload.</p>}
