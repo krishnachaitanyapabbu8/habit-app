@@ -2,11 +2,6 @@ import { addDays } from "./dates";
 
 export type HabitType = "check" | "369" | "levels" | "number";
 
-/** A named workout and its exercises, e.g. Upper. */
-export interface Workout { name: string; items: string[] }
-/** Rotation of workouts, in order. Today's pick is stored in the day's log; "skip" means a rest day. */
-export interface Plan { workouts: Workout[] }
-
 export interface Habit {
   id: string;
   name: string;
@@ -18,8 +13,6 @@ export interface Habit {
   cue?: string | null;
   /** Apple Health metric this habit is filled from (see HEALTH_METRICS), set by the iPhone Shortcut. */
   health_key?: string | null;
-  /** When set, this tick habit becomes a workout: tick each exercise for the day to complete it. */
-  plan?: Plan | null;
   position: number;
 }
 
@@ -58,31 +51,6 @@ export const SESSIONS_369 = [
   { key: "e", big: "9×", label: "Evening" },
 ] as const;
 
-export function workouts(h: Habit): Workout[] {
-  const w = h.plan?.workouts;
-  return Array.isArray(w) ? w.map((x) => ({ name: (x.name ?? "").trim() || "Workout", items: (x.items ?? []).map((i) => i.trim()).filter(Boolean) })) : [];
-}
-
-/** The workout picked for a day (stored as w = index + 1), if it still exists in the plan. */
-export function chosenWorkout(h: Habit, v: LogValue | undefined): { index: number; workout: Workout } | null {
-  if (!v || typeof v !== "object") return null;
-  const index = (v.w ?? 0) - 1;
-  const workout = workouts(h)[index];
-  return workout ? { index, workout } : null;
-}
-
-/** The workout that follows the most recent one you picked. Rest days do not move the rotation. */
-export function nextWorkout(h: Habit, logs: Logs, date: string): number {
-  const n = workouts(h).length;
-  if (!n) return 0;
-  let k = addDays(date, -1);
-  for (let i = 0; i < 60; i++, k = addDays(k, -1)) {
-    const v = logs[k]?.[h.id];
-    if (v && typeof v === "object" && (v.w ?? 0) > 0) return v.w % n;
-  }
-  return 0;
-}
-
 export const isSkip = (v: LogValue | undefined): boolean => v === "skip";
 
 export function levelCount(h: Habit, v: LogValue | undefined): number {
@@ -102,11 +70,6 @@ export function sessionCount(v: LogValue | undefined): number {
 
 export function isDone(h: Habit, v: LogValue | undefined): boolean {
   if (v === undefined || v === null || v === "skip") return false;
-  if (h.plan && typeof v === "object") {
-    const n = v.n ?? 0;
-    const ticked = Object.keys(v).filter((k) => k !== "n" && k !== "w" && v[k]).length;
-    return n > 0 && ticked >= n;
-  }
   switch (h.type) {
     case "check": return !!v;
     case "369": return sessionCount(v) === 3;

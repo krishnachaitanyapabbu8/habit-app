@@ -2,7 +2,6 @@
 
 import { HEALTH_METRICS, type Habit, type HabitType } from "@/lib/habits";
 import { DragHandle, SortableList } from "./Sortable";
-import WorkoutPlanEditor from "./WorkoutPlanEditor";
 
 interface Props {
   habits: Habit[];
@@ -13,7 +12,6 @@ interface Props {
   onClose: () => void;
   cuesReady: boolean;
   syncReady: boolean;
-  planReady: boolean;
 }
 
 const TYPES: { value: HabitType; label: string }[] = [
@@ -23,7 +21,7 @@ const TYPES: { value: HabitType; label: string }[] = [
   { value: "number", label: "Number" },
 ];
 
-export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorder, onClose, cuesReady, syncReady, planReady }: Props) {
+export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorder, onClose, cuesReady, syncReady }: Props) {
   return (
     <section className="stack">
       <div className="head"><h2>Edit habits</h2><button className="link" onClick={onClose}>Done</button></div>
@@ -67,16 +65,6 @@ export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorde
                 onBlur={(e) => { const v = e.target.value.trim(); if (v !== (h.unit ?? "")) onUpdate(h.id, { unit: v || null }); }} />
             )}
             <button className="x" aria-label={`Delete ${h.name}`} onClick={() => onDelete(h)}>✕</button>
-            {h.type === "check" && (
-              <details className="planbox">
-                <summary>{h.plan ? "Workouts: on" : "Workouts (optional)"}</summary>
-                {planReady ? (
-                  <WorkoutPlanEditor plan={h.plan ?? null} onSave={(plan) => onUpdate(h.id, { plan })} />
-                ) : (
-                  <p className="hint bad">To use workout plans, run supabase/migration-005-workout-plan.sql in Supabase, then reload.</p>
-                )}
-              </details>
-            )}
             {syncReady && h.type === "number" && (
               <select aria-label={`Fill ${h.name} from Apple Health`} value={h.health_key ?? ""} onChange={(e) => onUpdate(h.id, { health_key: e.target.value || null })}>
                 <option value="">Manual entry</option>
