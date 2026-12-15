@@ -1,6 +1,9 @@
-import { addDays } from "./dates";
+import { addDays, dowIndex } from "./dates";
 
 export type HabitType = "check" | "369" | "levels" | "number";
+
+/** Weekly workout plan: keys "0" (Monday) to "6" (Sunday). A day with no exercises is a rest day. */
+export type Plan = Record<string, { title: string; items: string[] }>;
 
 export interface Habit {
   id: string;
@@ -13,6 +16,8 @@ export interface Habit {
   cue?: string | null;
   /** Apple Health metric this habit is filled from (see HEALTH_METRICS), set by the iPhone Shortcut. */
   health_key?: string | null;
+  /** When set, this tick habit becomes a workout: tick each exercise for the day to complete it. */
+  plan?: Plan | null;
   position: number;
 }
 
@@ -51,6 +56,32 @@ export const SESSIONS_369 = [
   { key: "e", big: "9×", label: "Evening" },
 ] as const;
 
+/** The workout planned for a date, or null on a rest day (or when the habit has no plan). */
+export function planFor(h: Habit, date: string): { title: string; items: string[] } | null {
+  if (!h.plan) return null;
+  const p = h.plan[String(dowIndex(date))];
+  const items = (p?.items ?? []).map((s) => s.trim()).filter(Boolean);
+  return items.length ? { title: p?.title?.trim() ?? "", items } : null;
+}
+
+/**
+ * Fills "skip" for rest days of workout habits so streaks, scores and charts treat them as blank.
+ * Anything you logged yourself on that day is kept.
+ */
+export function withRestDays(habits: Habit[], logs: Logs, from: string, to: string): Logs {
+  const planned = habits.filter((h) => h.plan);
+  if (!planned.length) return logs;
+  const out: Logs = { ...logs };
+  const first = [from, ...Object.keys(logs)].sort()[0];
+  let k = first;
+  for (let i = 0; i < 1000 && k <= to; i++, k = addDays(k, 1)) {
+    for (const h of planned) {
+      if (logs[k]?.[h.id] === undefined && !planFor(h, k)) out[k] = { ...(out[k] ?? {}), [h.id]: "skip" };
+    }
+  }
+  return out;
+}
+
 export const isSkip = (v: LogValue | undefined): boolean => v === "skip";
 
 export function levelCount(h: Habit, v: LogValue | undefined): number {
@@ -70,6 +101,10 @@ export function sessionCount(v: LogValue | undefined): number {
 
 export function isDone(h: Habit, v: LogValue | undefined): boolean {
   if (v === undefined || v === null || v === "skip") return false;
+  if (h.plan && typeof v === "object") {
+    const ticked = Object.keys(v).filter((k) => k !== "n" && v[k]).length;
+    return (v.n ?? 0) > 0 && ticked >= (v.n ?? 0);
+  }
   switch (h.type) {
     case "check": return !!v;
     case "369": return sessionCount(v) === 3;

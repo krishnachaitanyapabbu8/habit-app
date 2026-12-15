@@ -10,6 +10,7 @@ create table public.habits (
   target numeric,
   cue text,
   health_key text,
+  plan jsonb,
   position int not null default 0,
   created_at timestamptz not null default now()
 );

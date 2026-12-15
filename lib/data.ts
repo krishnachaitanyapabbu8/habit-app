@@ -13,6 +13,8 @@ export interface AppData {
   extrasReady: boolean;
   /** False until supabase/migration-004-health-sync.sql has been run. */
   syncReady: boolean;
+  /** False until supabase/migration-005-workout-plan.sql has been run. */
+  planReady: boolean;
 }
 
 const DEFAULT_DATES = { challenge_start: "2026-12-14", wedding_date: "2027-02-24" };
@@ -97,7 +99,7 @@ export async function loadAll(): Promise<AppData> {
   for (const r of nt.error ? [] : nt.data ?? []) notes[r.log_date] = { note: r.note ?? "", mood: r.mood ?? null };
   return {
     habits: (h.data ?? []).map((r) => ({
-      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null, health_key: r.health_key ?? null,
+      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null, health_key: r.health_key ?? null, plan: r.plan ?? null,
     })) as Habit[],
     tasks: (t.data ?? []) as Task[],
     logs,
@@ -111,6 +113,7 @@ export async function loadAll(): Promise<AppData> {
     },
     extrasReady: !!st.data && "vision" in st.data,
     syncReady: !!st.data && "sync_token" in st.data,
+    planReady: !!h.data?.length && "plan" in h.data[0],
     notes,
     notesReady: !nt.error,
   };
@@ -127,7 +130,7 @@ export async function saveLog(habitId: string, date: string, value: LogValue | n
 export async function addHabit(h: Omit<Habit, "id">): Promise<Habit> {
   const { data, error } = await sb().from("habits").insert(h).select("*").single();
   fail(error);
-  return { ...(data as Habit), cue: data?.cue ?? null, health_key: data?.health_key ?? null };
+  return { ...(data as Habit), cue: data?.cue ?? null, health_key: data?.health_key ?? null, plan: data?.plan ?? null };
 }
 export async function updateHabit(id: string, patch: Partial<Habit>): Promise<void> {
   fail((await sb().from("habits").update(patch).eq("id", id)).error);
