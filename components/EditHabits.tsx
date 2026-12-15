@@ -57,8 +57,8 @@ export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorde
                 onBlur={(e) => { const n = Math.max(1, Math.min(12, Math.round(Number(e.target.value)) || 4)); if (n !== h.levels) onUpdate(h.id, { levels: n }); }} />
             )}
             {h.type === "number" && (
-              <input key={`t-${h.id}-${h.target}`} type="number" min={0} step="any" aria-label="Daily goal (0 = just log)" defaultValue={h.target ?? 0}
-                onBlur={(e) => { const n = Number(e.target.value) || 0; if (n !== h.target) onUpdate(h.id, { target: n }); }} />
+              <input key={`t-${h.id}-${h.target}`} type="number" min={0} step="any" aria-label="Daily goal" title="Daily goal. Leave empty to just log a number." placeholder="Daily goal" defaultValue={h.target ? h.target : ""}
+                onBlur={(e) => { const n = Number(e.target.value) || 0; if (n !== (h.target ?? 0)) onUpdate(h.id, { target: n }); }} />
             )}
             {(h.type === "levels" || h.type === "number") && (
               <input key={`u-${h.id}-${h.unit}`} aria-label="Unit" placeholder="unit" defaultValue={h.unit ?? ""}

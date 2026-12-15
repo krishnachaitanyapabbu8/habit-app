@@ -297,3 +297,5 @@ details.vision>.goals{padding-left:20px}
 .doneBox>summary::-webkit-details-marker{display:none}
 .doneBox>summary::before{content:"▸";display:inline-block;transition:transform .2s}
 .doneBox[open]>summary::before{transform:rotate(90deg)}
+
+.er input[type=number]{width:6.5rem}

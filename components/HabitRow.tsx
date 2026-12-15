@@ -108,7 +108,7 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, onChan
       <span className="dot" aria-hidden="true">✓</span>
       <span>
         <span className="name">{h.name}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}
-        <span className="sub">{skipped ? "Rest day · streak kept" : target ? `Goal ${target.toLocaleString("en-IN")} ${h.unit ?? ""}` : "Log daily"}{streakText}</span>
+        <span className="sub">{skipped ? "Rest day · streak kept" : target ? `Goal ${target.toLocaleString("en-IN")} ${h.unit ?? ""}` : "No goal set: any number counts as done"}{streakText}</span>
         <span className="bar"><i style={{ width: `${pct}%` }} /></span>
       </span>
       <span className="ctl">
