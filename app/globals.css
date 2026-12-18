@@ -335,7 +335,7 @@ details.vision>.goals{padding-left:20px}
 
 .growline{flex:1 1 100%;margin:0}
 
-.g .c.before{background:color-mix(in srgb,var(--warn) 14%,transparent);opacity:1;display:grid;place-items:center;color:var(--warn);font-size:.7rem;font-weight:700;line-height:1}
+.g .c.before{background:var(--good);opacity:.5}
 
 /* countdown card: milestones, phase line, stats */
 .wdtrack{position:relative;flex-basis:100%;height:14px;display:flex;align-items:center}
