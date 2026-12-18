@@ -349,13 +349,3 @@ details.vision>.goals{padding-left:20px}
 .wdstats b{font-family:var(--mono);font-size:1.15rem;font-weight:500;color:#fff}
 .wdstats span{font-size:.7rem;color:rgba(255,255,255,.8)}
 @media (prefers-reduced-motion:reduce){.wdpin{transition:none}}
-
-/* year grid: fixed-width day columns, scrolls sideways, habit names stay in view */
-.g.year{min-width:0;width:max-content}
-.g .hn{position:sticky;left:0;z-index:2;background:var(--surface)}
-.g .hd .mo{display:block;height:.9rem;font-style:normal;font-weight:700;color:var(--accent);text-align:left;white-space:nowrap}
-.g.year .hd{padding-bottom:2px}
-.stack{min-width:0;max-width:100%}
-.gwrap{min-width:0;max-width:100%}
-.gwrap:has(.g.year){padding-left:0}
-.g.year .hn{padding-left:12px;padding-right:10px}

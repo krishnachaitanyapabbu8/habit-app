@@ -154,7 +154,7 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
           {settings.streak_from
             ? `Streaks are counting from ${longLabel(settings.streak_from)}${settings.streak_from > todayKey() ? " (tomorrow)" : ""}.`
             : "Streaks count your whole history."}
-          {" "}Your logs, notes and scores stay exactly as they are; only the streak counters (current and best) start again, and the habit grid becomes a scrollable year from that date.
+          {" "}Your logs, notes and scores stay exactly as they are; only the streak counters (current and best) start again.
         </p>
         <button
           type="button"

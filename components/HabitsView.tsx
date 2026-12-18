@@ -69,18 +69,7 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
 
   const span = diff(settings.challenge_start, settings.wedding_date) + 1;
   const dayN = Math.max(0, Math.min(span, diff(settings.challenge_start, today) + 1));
-  // After a fresh start the grid becomes a full year from that date (scrollable); before it, the last 14 days.
-  const yearFrom = settings.streak_from;
-  const days = yearFrom
-    ? Array.from({ length: 365 }, (_, i) => addDays(yearFrom, i))
-    : Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
-  const wrapRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el || !yearFrom) return;
-    const i = Math.max(0, diff(yearFrom, today));
-    el.scrollLeft = Math.max(0, i * 30 - el.clientWidth / 2 + 120); // keep today near the middle
-  }, [yearFrom, today]);
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
 
   return (
     <>
@@ -129,11 +118,11 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
       <Journal key={sel} date={sel} entry={notes[sel]} ready={notesReady} onSave={(n) => onNote(sel, n)} />
 
       <section className="stack">
-        <h2>{yearFrom ? "Your year" : "Last 14 days"}</h2>
-        <div className="gwrap" ref={wrapRef}>
-          <div className={`g${yearFrom ? " year" : ""}`} style={{ gridTemplateColumns: yearFrom ? `minmax(110px,auto) repeat(${days.length},26px)` : "minmax(110px,auto) repeat(14,1fr)" }}>
-            <span className="hn corner" />
-            {days.map((k, i) => <span key={k} className="hd">{yearFrom ? <i className="mo">{dayNum(k) === 1 || i === 0 ? monthName(k) : ""}</i> : null}{dayNum(k)}<br />{dow(k)}</span>)}
+        <h2>Last 14 days</h2>
+        <div className="gwrap">
+          <div className="g" style={{ gridTemplateColumns: "minmax(110px,auto) repeat(14,1fr)" }}>
+            <span />
+            {days.map((k) => <span key={k} className="hd">{dayNum(k)}<br />{dow(k)}</span>)}
             {habits.map((h) => (
               <Row key={h.id} h={h} days={days} logs={logs} sel={sel} today={today} />
             ))}
@@ -143,8 +132,6 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
     </>
   );
 }
-
-const monthName = (k: string) => new Date(`${k}T00:00:00Z`).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
 
 function Row({ h, days, logs, sel, today }: { h: Habit; days: string[]; logs: Logs; sel: string; today: string }) {
   // A day only counts as missed once the habit existed (added that day, or logged earlier) and the day is over.
