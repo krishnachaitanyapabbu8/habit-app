@@ -1,33 +1,13 @@
-const CACHE = "habits-v1";
-
+// This worker no longer caches or intercepts any request. An earlier version cached pages and could
+// serve an empty or outdated copy ("blank site"). It stays registered only so reminders can show
+// notifications, and it clears every cache left behind by older versions.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
-});
-
-// Same-origin GETs only: Supabase calls always go to the network. Pages are network-first
-// (so a deploy shows up straight away) and fall back to cache when offline.
-self.addEventListener("fetch", (e) => {
-  const req = e.request;
-  const url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/_next/static/")) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(req, copy));
-      return res;
-    })));
-    return;
-  }
-  e.respondWith(fetch(req).then((res) => {
-    const copy = res.clone();
-    caches.open(CACHE).then((c) => c.put(req, copy));
-    return res;
-  }).catch(() => caches.match(req).then((hit) => hit || caches.match("/"))));
 });
 
 self.addEventListener("notificationclick", (e) => {
