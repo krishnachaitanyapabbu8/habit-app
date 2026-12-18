@@ -18,6 +18,8 @@ export interface AppData {
   labelReady: boolean;
   /** True for a brand-new account that has not been through onboarding yet. */
   needsSetup: boolean;
+  /** False until supabase/migration-008-daily-growth.sql has been run. */
+  growReady: boolean;
   /** False until supabase/migration-007-goal-direction.sql has been run. */
   dirReady: boolean;
   /** Display name from the profiles table; null until set. */
@@ -80,7 +82,7 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, name: null, profileReady: true,
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, name: null, profileReady: true,
     };
   }
   const [h, t, logs, nt, pr] = await Promise.all([
@@ -96,7 +98,7 @@ export async function loadAll(): Promise<AppData> {
   for (const r of nt.error ? [] : nt.data ?? []) notes[r.log_date] = { note: r.note ?? "", mood: r.mood ?? null };
   return {
     habits: (h.data ?? []).map((r) => ({
-      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null, health_key: r.health_key ?? null, created: r.created_at ? dateKey(r.created_at) : undefined, goal_dir: r.goal_dir ?? null,
+      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null, health_key: r.health_key ?? null, created: r.created_at ? dateKey(r.created_at) : undefined, goal_dir: r.goal_dir ?? null, grow_pct: r.grow_pct != null ? Number(r.grow_pct) : null, grow_from: r.grow_from ?? null,
     })) as Habit[],
     tasks: (t.data ?? []) as Task[],
     logs,
@@ -113,6 +115,7 @@ export async function loadAll(): Promise<AppData> {
     syncReady: "sync_token" in st.data,
     labelReady: "goal_label" in st.data,
     needsSetup: false,
+    growReady: !!h.data?.length && "grow_pct" in h.data[0],
     dirReady: !!h.data?.length && "goal_dir" in h.data[0],
     name: pr.error ? null : pr.data?.display_name ?? null,
     profileReady: !pr.error,

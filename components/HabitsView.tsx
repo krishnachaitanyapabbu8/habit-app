@@ -28,7 +28,7 @@ interface Props {
 export default function HabitsView({ habits, logs, settings, notes, notesReady, onNote, today, sel, setSel, onLog, onEdit }: Props) {
   const active = habits.filter((h) => !isSkip(logs[sel]?.[h.id]));
   const total = active.length;
-  const doneToday = active.filter((h) => isDone(h, logs[sel]?.[h.id])).length;
+  const doneToday = active.filter((h) => isDone(h, logs[sel]?.[h.id], sel)).length;
   const pct = total ? doneToday / total : 0;
   const perfect = total > 0 && doneToday === total;
 
@@ -54,17 +54,17 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
       const v = logs[k]?.[h.id];
       if (isSkip(v)) continue;
       cells++;
-      if (isDone(h, v)) week++;
+      if (isDone(h, v, k)) week++;
     }
   }
   let best = 0, bestName = "";
   for (const h of habits) { const s = streak(h, logs, today); if (s > best) { best = s; bestName = h.name; } }
 
-  const isOpen = (h: Habit) => { const v = logs[sel]?.[h.id]; return !isDone(h, v) && !isSkip(v); };
+  const isOpen = (h: Habit) => { const v = logs[sel]?.[h.id]; return !isDone(h, v, sel) && !isSkip(v); };
   const open = habits.filter(isOpen);
   const finished = habits.filter((h) => !isOpen(h));
   const renderRow = (h: Habit) => (
-    <HabitRow key={h.id} habit={h} value={logs[sel]?.[h.id]} streakDays={streak(h, logs, today)} bestDays={bestStreak(h, logs, today)} startValue={goalDir(h) === "max" ? firstValue(h, logs) : null} onChange={(v) => onLog(h, sel, v)} />
+    <HabitRow key={h.id} habit={h} date={sel} value={logs[sel]?.[h.id]} streakDays={streak(h, logs, today)} bestDays={bestStreak(h, logs, today)} startValue={goalDir(h) === "max" ? firstValue(h, logs) : null} onChange={(v) => onLog(h, sel, v)} />
   );
 
   const span = diff(settings.challenge_start, settings.wedding_date) + 1;
@@ -142,7 +142,7 @@ function Row({ h, days, logs, sel, today }: { h: Habit; days: string[]; logs: Lo
       <span className="hn">{h.name}</span>
       {days.map((k) => {
         const v = logs[k]?.[h.id];
-        const on = isDone(h, v);
+        const on = isDone(h, v, k);
         const rest = isSkip(v);
         const miss = !on && !rest && k < today && !!since && k >= since;
         return <span key={k} className={`c${on ? " on" : ""}${rest ? " rest" : ""}${miss ? " miss" : ""}${k === sel ? " now" : ""}`} title={`${h.name} · ${k}${on ? " · done" : rest ? " · rest day" : miss ? " · missed" : ""}`}>{miss ? "✗" : ""}</span>;

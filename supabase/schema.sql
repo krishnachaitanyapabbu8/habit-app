@@ -10,6 +10,8 @@ create table public.habits (
   target numeric,
   cue text,
   health_key text,
+  grow_pct numeric,
+  grow_from date,
   goal_dir text check (goal_dir in ('min', 'max')),
   position int not null default 0,
   created_at timestamptz not null default now()

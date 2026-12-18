@@ -1,6 +1,7 @@
 "use client";
 
-import { HEALTH_METRICS, goalDir, type Habit, type HabitType } from "@/lib/habits";
+import { todayKey } from "@/lib/dates";
+import { HEALTH_METRICS, formatAmount, goalDir, targetOn, type Habit, type HabitType } from "@/lib/habits";
 import { DragHandle, SortableList } from "./Sortable";
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
   cuesReady: boolean;
   syncReady: boolean;
   dirReady: boolean;
+  growReady: boolean;
 }
 
 const TYPES: { value: HabitType; label: string }[] = [
@@ -22,7 +24,7 @@ const TYPES: { value: HabitType; label: string }[] = [
   { value: "number", label: "Number" },
 ];
 
-export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorder, onClose, cuesReady, syncReady, dirReady }: Props) {
+export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorder, onClose, cuesReady, syncReady, dirReady, growReady }: Props) {
   return (
     <section className="stack">
       <div className="head"><h2>Edit habits</h2><button className="link" onClick={onClose}>Done</button></div>
@@ -59,8 +61,28 @@ export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorde
             )}
             {h.type === "number" && (
               <input key={`t-${h.id}-${h.target}`} type="number" min={0} step="any" aria-label={goalDir(h) === "max" ? "Target" : "Daily goal"} title={goalDir(h) === "max" ? "Target to get down to, for example 72. Logging your weight each day is the daily tick." : "Daily goal. Leave empty to just log a number."} placeholder={goalDir(h) === "max" ? "Target, e.g. 72" : "Daily goal"} defaultValue={h.target ? h.target : ""}
-                onBlur={(e) => { const n = Number(e.target.value) || 0; if (n !== (h.target ?? 0)) onUpdate(h.id, { target: n }); }} />
+                onBlur={(e) => { const n = Number(e.target.value) || 0; if (n !== (h.target ?? 0)) onUpdate(h.id, h.grow_pct ? { target: n, grow_from: todayKey() } : { target: n }); }} />
             )}
+            {h.type === "number" && growReady && goalDir(h) === "min" && (
+              <input
+                key={`g-${h.id}-${h.grow_pct}`}
+                type="number" min={0} max={20} step="any"
+                aria-label="Grow the goal by this percent each day"
+                title="1 means 1% better every day: a 5 minute goal becomes 5 min 3 sec tomorrow. Leave empty for a fixed goal."
+                placeholder="+% a day"
+                defaultValue={h.grow_pct ? h.grow_pct : ""}
+                onBlur={(e) => {
+                  const n = Math.min(20, Math.max(0, Number(e.target.value) || 0));
+                  if (n === (h.grow_pct ?? 0)) return;
+                  onUpdate(h.id, n ? { grow_pct: n, grow_from: h.grow_from ?? todayKey() } : { grow_pct: null, grow_from: null });
+                }}
+              />
+            )}
+            {h.type === "number" && growReady && h.grow_pct && h.target ? (
+              <p className="hint growline">
+                Starts at {formatAmount(h.target, h.unit)}, +{h.grow_pct}% each day. Day 30: {formatAmount(Math.round(h.target * Math.pow(1 + h.grow_pct / 100, 30) * 100) / 100, h.unit)}. Day 70: {formatAmount(Math.round(h.target * Math.pow(1 + h.grow_pct / 100, 70) * 100) / 100, h.unit)}. Today: {formatAmount(targetOn(h, todayKey()), h.unit)}.
+              </p>
+            ) : null}
             {h.type === "number" && dirReady && (
               <select aria-label="Goal direction" value={goalDir(h)} onChange={(e) => onUpdate(h.id, { goal_dir: e.target.value as "min" | "max" })}>
                 <option value="min">Daily goal</option>

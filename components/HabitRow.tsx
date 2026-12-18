@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SESSIONS_369, goalDir, isDone, isSkip, levelCount, sessionCount, type Habit, type LogValue } from "@/lib/habits";
+import { SESSIONS_369, formatAmount, goalDir, isDone, targetOn, isSkip, levelCount, sessionCount, type Habit, type LogValue } from "@/lib/habits";
 
 interface Props {
   habit: Habit;
+  date: string;
   value: LogValue | undefined;
   streakDays: number;
   bestDays: number;
@@ -20,8 +21,8 @@ function asObject(v: LogValue | undefined, all: Record<string, number>): Record<
   return {};
 }
 
-export default function HabitRow({ habit: h, value, streakDays, bestDays, startValue, onChange }: Props) {
-  const done = isDone(h, value);
+export default function HabitRow({ habit: h, date, value, streakDays, bestDays, startValue, onChange }: Props) {
+  const done = isDone(h, value, date);
   const skipped = isSkip(value);
   const best = bestDays > streakDays ? ` · best ${bestDays}` : "";
   const streakText = (streakDays ? ` · ${streakDays} day streak` : "") + best;
@@ -96,7 +97,7 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, startV
   }
 
   // number
-  const target = h.target ?? 0;
+  const target = targetOn(h, date);
   const num = typeof value === "number" ? value : undefined;
   const down = goalDir(h) === "max";
   // "Down to" targets (weight): progress runs from your first logged value to the target.
@@ -118,7 +119,7 @@ export default function HabitRow({ habit: h, value, streakDays, bestDays, startV
       <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle ${h.name}`} className="dot" onClick={() => onChange((value !== undefined) ? null : (target > 0 ? target : 1))}>✓</button>
       <span>
         <span className="name">{h.name}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}
-        <span className="sub">{skipped ? "Rest day · streak kept" : target ? `${down ? "Target" : "Goal"} ${target.toLocaleString("en-IN")} ${h.unit ?? ""}${gap}` : "Log daily"}{streakText}</span>
+        <span className="sub">{skipped ? "Rest day · streak kept" : target ? `${down ? "Target" : "Goal"} ${formatAmount(target, h.unit)}${gap}${h.grow_pct && !down ? ` · +${h.grow_pct}% a day` : ""}` : "Log daily"}{streakText}</span>
         <span className="bar"><i style={{ width: `${pct}%` }} /></span>
       </span>
       <span className="ctl">

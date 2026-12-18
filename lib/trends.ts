@@ -68,7 +68,7 @@ export function series(h: Habit, logs: Logs, g: Grain, today: string): Series {
       const sum = vals.reduce((s, v) => s + v, 0);
       return { key: b.key, label: b.label, value: Math.round((agg === "sum" ? sum : sum / vals.length) * 10) / 10, partial };
     }
-    return { key: b.key, label: b.label, value: b.days.filter((k) => isDone(h, logs[k]?.[h.id])).length, partial };
+    return { key: b.key, label: b.label, value: b.days.filter((k) => isDone(h, logs[k]?.[h.id], k)).length, partial };
   });
 
   while (points.length > 1 && points[0].value === null) points.shift();
@@ -78,7 +78,7 @@ export function series(h: Habit, logs: Logs, g: Grain, today: string): Series {
   if (!isNum) {
     return { points, unit: "days done", kind: "bar", how: g === "d" ? "1 = done" : "days done per " + (g === "w" ? "week" : "month"), goal: g === "w" ? 7 : null };
   }
-  const t = h.target || 0;
+  const t = h.grow_pct ? 0 : h.target || 0; // a growing goal has no single line to draw
   const unit = h.unit ?? "";
   if (agg === "avg") return { points, unit, kind: "line", how: g === "d" ? "daily value" : "average of logged days", goal: t || null };
   return { points, unit, kind: g === "d" ? "line" : "bar", how: g === "d" ? "daily value" : g === "w" ? "weekly total" : "monthly total", goal: t ? (g === "d" ? t : g === "w" ? t * 7 : null) : null };

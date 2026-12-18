@@ -79,7 +79,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
       const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
       const day = todayRef.current;
       if (hhmm < prefs.time || prefs.lastSent === day) return;
-      const open = d.habits.filter((h) => { const v = d.logs[day]?.[h.id]; return !isDone(h, v) && !isSkip(v); });
+      const open = d.habits.filter((h) => { const v = d.logs[day]?.[h.id]; return !isDone(h, v, day) && !isSkip(v); });
       prefs.lastSent = day;
       savePrefs(prefs);
       if (open.length) notify("Daily Arc", `${open.length} habit${open.length === 1 ? "" : "s"} still open today. Don't miss twice.`);
@@ -275,7 +275,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <HabitsView habits={data.habits} logs={data.logs} settings={data.settings} notes={data.notes} notesReady={data.notesReady} onNote={onNote} today={today} sel={sel} setSel={setSel} onLog={onLog} onEdit={() => setEditing(true)} />
           )}
           {tab === "habits" && editing && (
-            <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} />
+            <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
           {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}

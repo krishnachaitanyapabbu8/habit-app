@@ -18,7 +18,7 @@ export function overall(habits: Habit[], logs: Logs, days: string[]): Rate {
     const v = logs[k]?.[h.id];
     if (isSkip(v)) continue;
     possible++;
-    if (isDone(h, v)) done++;
+    if (isDone(h, v, k)) done++;
   }
   return rate(done, possible);
 }
@@ -82,7 +82,7 @@ export function weekScore(habits: Habit[], logs: Logs, today: string): WeekScore
     const v = logs[k]?.[h.id];
     if (isSkip(v)) continue;
     planned++;
-    if (k >= today && !isDone(h, v)) slots++;
+    if (k >= today && !isDone(h, v, k)) slots++;
   }
   const needed = Math.max(0, Math.ceil((TARGET_PCT / 100) * planned) - r.done);
   const lastWeek = overall(habits, logs, daysBetween(addDays(monday, -7), addDays(monday, -1)));

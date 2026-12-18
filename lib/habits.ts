@@ -1,4 +1,4 @@
-import { addDays } from "./dates";
+import { addDays, diff } from "./dates";
 
 export type HabitType = "check" | "369" | "levels" | "number";
 
@@ -17,6 +17,10 @@ export interface Habit {
   created?: string;
   /** "min": reach at least the goal. "max": stay at or below it. Null means guess from the name and unit. */
   goal_dir?: "min" | "max" | null;
+  /** Percent the daily goal grows each day (1 = 1% better every day). Null or 0 means a fixed goal. */
+  grow_pct?: number | null;
+  /** Day the goal equals `target`; it grows from here. */
+  grow_from?: string | null;
   position: number;
 }
 
@@ -89,7 +93,28 @@ export function sessionCount(v: LogValue | undefined): number {
   return SESSIONS_369.filter((s) => v[s.key]).length;
 }
 
-export function isDone(h: Habit, v: LogValue | undefined): boolean {
+/**
+ * The goal for a day. With a growth rate it compounds daily from `grow_from`:
+ * 5 min at 1% a day is 5.05 min (5 min 3 sec) the next day. Rounded to 2 decimals so what you read is what is checked.
+ */
+export function targetOn(h: Habit, date?: string): number {
+  const base = h.target ?? 0;
+  if (!base || !h.grow_pct || !h.grow_from || !date || date <= h.grow_from) return base;
+  return Math.round(base * Math.pow(1 + h.grow_pct / 100, diff(h.grow_from, date)) * 100) / 100;
+}
+
+/** Human wording for an amount: minutes become "5 min 3 sec", everything else keeps its unit. */
+export function formatAmount(n: number, unit: string | null): string {
+  const u = (unit ?? "").trim();
+  if (/^(min|mins|minute|minutes)$/i.test(u)) {
+    const total = Math.round(n * 60);
+    const m = Math.floor(total / 60), s = total % 60;
+    return m && s ? `${m} min ${s} sec` : m ? `${m} min` : `${s} sec`;
+  }
+  return `${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}`;
+}
+
+export function isDone(h: Habit, v: LogValue | undefined, date?: string): boolean {
   if (v === undefined || v === null || v === "skip") return false;
   switch (h.type) {
     case "check": return !!v;
@@ -98,7 +123,7 @@ export function isDone(h: Habit, v: LogValue | undefined): boolean {
     case "number":
       // Lower-is-better goals (weight) are a target to reach over time, so logging a value is the daily tick.
       if (typeof v !== "number") return false;
-      return goalDir(h) === "max" || !h.target ? v > 0 : v >= h.target;
+      return goalDir(h) === "max" || !h.target ? v > 0 : v >= targetOn(h, date);
   }
 }
 
@@ -109,11 +134,11 @@ export function isDone(h: Habit, v: LogValue | undefined): boolean {
 export function streak(h: Habit, logs: Logs, today: string): number {
   let k = today;
   const t = logs[k]?.[h.id];
-  if (!isDone(h, t) && !isSkip(t)) k = addDays(k, -1);
+  if (!isDone(h, t, k) && !isSkip(t)) k = addDays(k, -1);
   let n = 0, misses = 0;
   for (let i = 0; i < 1000; i++, k = addDays(k, -1)) {
     const v = logs[k]?.[h.id];
-    if (isDone(h, v)) { n++; misses = 0; }
+    if (isDone(h, v, k)) { n++; misses = 0; }
     else if (isSkip(v)) continue;
     else if (++misses >= 2) break;
   }
@@ -127,7 +152,7 @@ export function bestStreak(h: Habit, logs: Logs, today: string): number {
   let cur = 0, best = 0, misses = 0;
   for (let k = first; k <= today; k = addDays(k, 1)) {
     const v = logs[k]?.[h.id];
-    if (isDone(h, v)) { cur++; misses = 0; if (cur > best) best = cur; }
+    if (isDone(h, v, k)) { cur++; misses = 0; if (cur > best) best = cur; }
     else if (isSkip(v) || k === today) continue;
     else if (++misses >= 2) cur = 0;
   }

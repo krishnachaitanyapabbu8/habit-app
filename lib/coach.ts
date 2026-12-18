@@ -17,7 +17,7 @@ const MILESTONES = [7, 14, 21, 30, 45, 60, 66, 75, 100];
 
 const status = (h: Habit, logs: Logs, k: string): "done" | "skip" | "miss" => {
   const v = logs[k]?.[h.id];
-  return isDone(h, v) ? "done" : isSkip(v) ? "skip" : "miss";
+  return isDone(h, v, k) ? "done" : isSkip(v) ? "skip" : "miss";
 };
 const names = (hs: Habit[]) => (hs.length <= 2 ? hs.map((h) => h.name).join(" and ") : `${hs[0].name}, ${hs[1].name} and ${hs.length - 2} more`);
 const windowDays = (settings: Settings, today: string, n: number) => {
@@ -116,7 +116,7 @@ export function coachInsights(habits: Habit[], logs: Logs, notes: Notes, setting
 
   // Habit formation takes a long and variable time.
   const counts = habits
-    .map((h) => ({ h, n: Object.keys(logs).filter((k) => isDone(h, logs[k]?.[h.id])).length }))
+    .map((h) => ({ h, n: Object.keys(logs).filter((k) => isDone(h, logs[k]?.[h.id], k)).length }))
     .filter((x) => x.n >= 7 && x.n < 66)
     .sort((a, b) => b.n - a.n)[0];
   if (counts) {
