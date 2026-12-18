@@ -334,3 +334,5 @@ details.vision>.goals{padding-left:20px}
 .g .c.miss{background:transparent;opacity:1;display:grid;place-items:center;color:var(--bad);font-size:.7rem;font-weight:700;line-height:1}
 
 .growline{flex:1 1 100%;margin:0}
+
+.g .c.before{background:color-mix(in srgb,var(--warn) 14%,transparent);opacity:1;display:grid;place-items:center;color:var(--warn);font-size:.7rem;font-weight:700;line-height:1}

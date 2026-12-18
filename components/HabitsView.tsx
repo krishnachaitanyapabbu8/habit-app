@@ -144,8 +144,10 @@ function Row({ h, days, logs, sel, today }: { h: Habit; days: string[]; logs: Lo
         const v = logs[k]?.[h.id];
         const on = isDone(h, v, k);
         const rest = isSkip(v);
-        const miss = !on && !rest && k < today && !!since && k >= since;
-        return <span key={k} className={`c${on ? " on" : ""}${rest ? " rest" : ""}${miss ? " miss" : ""}${k === sel ? " now" : ""}`} title={`${h.name} · ${k}${on ? " · done" : rest ? " · rest day" : miss ? " · missed" : ""}`}>{miss ? "✗" : ""}</span>;
+        const past = !on && !rest && k < today;
+        const before = past && !(!!since && k >= since); // habit didn't exist yet
+        const miss = past && !before;
+        return <span key={k} className={`c${on ? " on" : ""}${rest ? " rest" : ""}${miss ? " miss" : ""}${before ? " before" : ""}${k === sel ? " now" : ""}`} title={`${h.name} · ${k}${on ? " · done" : rest ? " · rest day" : miss ? " · missed" : before ? " · before this habit was added" : ""}`}>{past ? "✗" : ""}</span>;
       })}
     </>
   );
