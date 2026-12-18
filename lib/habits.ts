@@ -104,9 +104,26 @@ export function targetOn(h: Habit, date?: string): number {
 }
 
 /** Human wording for an amount: minutes become "5 min 3 sec", everything else keeps its unit. */
+export function isMinutes(unit: string | null): boolean {
+  return /^(min|mins|minute|minutes)$/i.test((unit ?? "").trim());
+}
+
+/** 5.05 minutes -> "5:03" */
+export function toClock(n: number): string {
+  const total = Math.round(n * 60);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** "5:03" -> 5.05, "5.5" -> 5.5; NaN when it can't be read. */
+export function fromClock(t: string): number {
+  const m = t.trim().match(/^(\d+):(\d{1,2})$/);
+  if (m) return Math.round((Number(m[1]) + Number(m[2]) / 60) * 10000) / 10000;
+  return Number(t);
+}
+
 export function formatAmount(n: number, unit: string | null): string {
   const u = (unit ?? "").trim();
-  if (/^(min|mins|minute|minutes)$/i.test(u)) {
+  if (isMinutes(unit)) {
     const total = Math.round(n * 60);
     const m = Math.floor(total / 60), s = total % 60;
     return m && s ? `${m} min ${s} sec` : m ? `${m} min` : `${s} sec`;

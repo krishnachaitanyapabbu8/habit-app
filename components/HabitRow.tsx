@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SESSIONS_369, formatAmount, goalDir, isDone, targetOn, isSkip, levelCount, sessionCount, type Habit, type LogValue } from "@/lib/habits";
+import { addDays, todayKey } from "@/lib/dates";
+import { SESSIONS_369, formatAmount, fromClock, goalDir, isMinutes, toClock, isDone, targetOn, isSkip, levelCount, sessionCount, type Habit, type LogValue } from "@/lib/habits";
 
 interface Props {
   habit: Habit;
@@ -32,8 +33,10 @@ export default function HabitRow({ habit: h, date, value, streakDays, bestDays, 
     </button>
   );
   const cls = `row${done ? " done" : ""}${skipped ? " skipped" : ""}`;
-  const [text, setText] = useState(typeof value === "number" ? String(value) : "");
-  useEffect(() => { setText(typeof value === "number" ? String(value) : ""); }, [value]);
+  const clock = isMinutes(h.unit) && !!h.grow_pct;
+  const show = (v: LogValue | undefined) => (typeof v === "number" ? (clock ? toClock(v) : String(v)) : "");
+  const [text, setText] = useState(show(value));
+  useEffect(() => { setText(show(value)); }, [value]);
 
   if (h.type === "check") {
     return (
@@ -111,7 +114,7 @@ export default function HabitRow({ habit: h, date, value, streakDays, bestDays, 
   const commit = () => {
     const t = text.trim();
     if (t === "") { if (num !== undefined) onChange(null); return; }
-    const n = Number(t);
+    const n = clock ? fromClock(t) : Number(t);
     if (!Number.isNaN(n) && n !== num) onChange(n);
   };
   return (
@@ -119,12 +122,12 @@ export default function HabitRow({ habit: h, date, value, streakDays, bestDays, 
       <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle ${h.name}`} className="dot" onClick={() => onChange((value !== undefined) ? null : (target > 0 ? target : 1))}>✓</button>
       <span>
         <span className="name">{h.name}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}
-        <span className="sub">{skipped ? "Rest day · streak kept" : target ? `${down ? "Target" : "Goal"} ${formatAmount(target, h.unit)}${gap}${h.grow_pct && !down ? ` · +${h.grow_pct}% a day` : ""}` : "Log daily"}{streakText}</span>
+        <span className="sub">{skipped ? "Rest day · streak kept" : target ? (h.grow_pct && !down ? `${date === todayKey() ? "Today" : "Goal"}: ${formatAmount(target, h.unit)} · next day ${formatAmount(targetOn(h, addDays(date, 1)), h.unit)} · +${h.grow_pct}% a day` : `${down ? "Target" : "Goal"} ${formatAmount(target, h.unit)}${gap}`) : "Log daily"}{streakText}</span>
         <span className="bar"><i style={{ width: `${pct}%` }} /></span>
       </span>
       <span className="ctl">
-        <input type="number" inputMode="decimal" step="any" min="0" aria-label={h.name} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-        <span className="unit">{h.unit ?? ""}</span>
+        <input type={clock ? "text" : "number"} inputMode={clock ? "numeric" : "decimal"} placeholder={clock ? "m:ss" : undefined} step="any" min="0" aria-label={h.name} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+        <span className="unit">{clock ? "min:sec" : h.unit ?? ""}</span>
         {skipBtn}
       </span>
     </div>
