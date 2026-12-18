@@ -359,5 +359,3 @@ details.vision>.goals{padding-left:20px}
 .gwrap{min-width:0;max-width:100%}
 .gwrap:has(.g.year){padding-left:0}
 .g.year .hn{padding-left:12px;padding-right:10px}
-.yearcta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
-.yearcta .mini{align-self:auto}

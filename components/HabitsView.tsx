@@ -23,12 +23,9 @@ interface Props {
   setSel: (k: string) => void;
   onLog: (h: Habit, date: string, v: LogValue | null) => void;
   onEdit: () => void;
-  /** Starts a fresh year from tomorrow (resets streaks). Undefined hides the button. */
-  onFreshStart?: () => void;
-  freshReady?: boolean;
 }
 
-export default function HabitsView({ habits, logs, settings, notes, notesReady, onNote, today, sel, setSel, onLog, onEdit, onFreshStart, freshReady }: Props) {
+export default function HabitsView({ habits, logs, settings, notes, notesReady, onNote, today, sel, setSel, onLog, onEdit }: Props) {
   const active = habits.filter((h) => !isSkip(logs[sel]?.[h.id]));
   const total = active.length;
   const doneToday = active.filter((h) => isDone(h, logs[sel]?.[h.id], sel)).length;
@@ -142,14 +139,6 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
             ))}
           </div>
         </div>
-        {!yearFrom && onFreshStart && (
-          freshReady ? (
-            <div className="yearcta">
-              <span>Want a full year to fill in, starting tomorrow?</span>
-              <button type="button" className="mini" onClick={() => { if (window.confirm("Start a fresh year from tomorrow? Streaks reset to 0; your logs are kept. You can undo this in Settings.")) onFreshStart(); }}>Start my year tomorrow</button>
-            </div>
-          ) : <p className="hint bad">To start a year-long grid, run supabase/migration-009-fresh-start.sql in Supabase, then reload.</p>
-        )}
       </section>
     </>
   );
