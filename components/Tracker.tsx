@@ -257,7 +257,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
         <Onboarding onDone={reload} />
       ) : (
         <>
-          <Wedding today={today} settings={data.settings} />
+          <Wedding today={today} settings={data.settings} habits={data.habits} logs={data.logs} />
           <VisionCard settings={data.settings} ready={data.extrasReady} onSetup={() => setTab("settings")} />
           <nav className="tabs" role="tablist" aria-label="Sections">
             {TABS.map((t) => {
