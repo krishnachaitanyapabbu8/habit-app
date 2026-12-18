@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { diff } from "@/lib/dates";
+import { addDays, diff, longLabel, todayKey } from "@/lib/dates";
 import type { Settings } from "@/lib/habits";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase";
 import { canNotify, enableNotifications, loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
@@ -14,6 +14,7 @@ interface Props {
   extrasReady: boolean;
   syncReady: boolean;
   labelReady: boolean;
+  freshReady: boolean;
   name: string | null;
   profileReady: boolean;
   onUpdateName: (name: string) => void;
@@ -21,7 +22,7 @@ interface Props {
   onAddFitness: () => void;
 }
 
-export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, name, profileReady, onUpdateName, syncReady, onGenerateToken, onAddFitness }: Props) {
+export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, freshReady, name, profileReady, onUpdateName, syncReady, onGenerateToken, onAddFitness }: Props) {
   const [start, setStart] = useState(settings.challenge_start);
   const [wedding, setWedding] = useState(settings.wedding_date);
   const [err, setErr] = useState<string | null>(null);
@@ -145,6 +146,31 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
         <label htmlFor="wd">Goal date</label>
         <input id="wd" type="date" value={wedding} onChange={(e) => { setWedding(e.target.value); commit({ challenge_start: start, wedding_date: e.target.value }); }} />
         {err && <p className="hint bad" role="alert">{err}</p>}
+      </div>
+
+      <h2>Fresh start</h2>
+      <div className="card form">
+        <p className="hint">
+          {settings.streak_from
+            ? `Streaks are counting from ${longLabel(settings.streak_from)}${settings.streak_from > todayKey() ? " (tomorrow)" : ""}.`
+            : "Streaks count your whole history."}
+          {" "}Your logs, notes and scores stay exactly as they are; only the streak counters (current and best) start again.
+        </p>
+        <button
+          type="button"
+          className="mini"
+          disabled={!freshReady}
+          onClick={() => {
+            const from = addDays(todayKey(), 1);
+            if (window.confirm(`Reset every streak and start fresh from tomorrow (${longLabel(from)})? Your logs are kept.`)) onUpdate({ streak_from: from });
+          }}
+        >
+          Reset streaks, start tomorrow
+        </button>
+        {settings.streak_from && (
+          <button type="button" className="link" onClick={() => onUpdate({ streak_from: null })}>Undo: count all history again</button>
+        )}
+        {!freshReady && <p className="hint bad">To use this, run supabase/migration-009-fresh-start.sql in Supabase, then reload.</p>}
       </div>
 
       <h2>Daily reminder</h2>

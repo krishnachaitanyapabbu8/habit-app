@@ -46,7 +46,8 @@ create table public.settings (
   identity text not null default '',
   goals jsonb not null default '[]'::jsonb,
   sync_token text,
-  goal_label text
+  goal_label text,
+  streak_from date
 );
 
 alter table public.habits enable row level security;

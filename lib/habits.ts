@@ -42,6 +42,8 @@ export interface Settings {
   sync_token: string | null;
   /** What the countdown is for, e.g. "Wedding" or "your exam". Null means the original wedding wording. */
   goal_label: string | null;
+  /** Streaks only count days from this date on ("fresh start"). Null means all history counts. */
+  streak_from: string | null;
 }
 
 /** A logged value: true (ticked), a number, an object of ticked parts, or "skip" (rest day, neither done nor missed). */
@@ -148,12 +150,13 @@ export function isDone(h: Habit, v: LogValue | undefined, date?: string): boolea
  * Forgiving streak: skipped days are neutral and a single missed day is forgiven
  * ("never miss twice"). Two missed days in a row end the streak. An unfinished today never breaks it.
  */
-export function streak(h: Habit, logs: Logs, today: string): number {
+export function streak(h: Habit, logs: Logs, today: string, from?: string | null): number {
   let k = today;
   const t = logs[k]?.[h.id];
   if (!isDone(h, t, k) && !isSkip(t)) k = addDays(k, -1);
   let n = 0, misses = 0;
   for (let i = 0; i < 1000; i++, k = addDays(k, -1)) {
+    if (from && k < from) break;
     const v = logs[k]?.[h.id];
     if (isDone(h, v, k)) { n++; misses = 0; }
     else if (isSkip(v)) continue;
@@ -163,8 +166,8 @@ export function streak(h: Habit, logs: Logs, today: string): number {
 }
 
 /** Longest streak ever, using the same rules as `streak`. */
-export function bestStreak(h: Habit, logs: Logs, today: string): number {
-  const first = Object.keys(logs).filter((d) => logs[d]?.[h.id] !== undefined).sort()[0];
+export function bestStreak(h: Habit, logs: Logs, today: string, from?: string | null): number {
+  const first = Object.keys(logs).filter((d) => logs[d]?.[h.id] !== undefined && (!from || d >= from)).sort()[0];
   if (!first) return 0;
   let cur = 0, best = 0, misses = 0;
   for (let k = first; k <= today; k = addDays(k, 1)) {

@@ -40,11 +40,11 @@ export default function InsightsView({ habits, logs, notes, settings, today }: P
   const moodAvg = moodDays.length ? moodDays.reduce((s, k) => s + (notes[k].mood ?? 0), 0) / moodDays.length : null;
 
   const longest = habits.reduce<{ n: number; name: string }>((b, h) => {
-    const n = bestStreak(h, logs, today);
+    const n = bestStreak(h, logs, today, settings.streak_from);
     return n > b.n ? { n, name: h.name } : b;
   }, { n: 0, name: "" });
   const current = habits.reduce<{ n: number; name: string }>((b, h) => {
-    const n = streak(h, logs, today);
+    const n = streak(h, logs, today, settings.streak_from);
     return n > b.n ? { n, name: h.name } : b;
   }, { n: 0, name: "" });
 

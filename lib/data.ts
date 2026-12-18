@@ -18,6 +18,8 @@ export interface AppData {
   labelReady: boolean;
   /** True for a brand-new account that has not been through onboarding yet. */
   needsSetup: boolean;
+  /** False until supabase/migration-009-fresh-start.sql has been run. */
+  freshReady: boolean;
   /** False until supabase/migration-008-daily-growth.sql has been run. */
   growReady: boolean;
   /** False until supabase/migration-007-goal-direction.sql has been run. */
@@ -29,7 +31,7 @@ export interface AppData {
 }
 
 const DEFAULT_DATES = { challenge_start: "2026-12-14", wedding_date: "2027-02-24" };
-const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [], sync_token: null, goal_label: null };
+const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [], sync_token: null, goal_label: null, streak_from: null };
 
 function fail(e: { message: string } | null) {
   if (e) throw new Error(e.message);
@@ -82,7 +84,7 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, name: null, profileReady: true,
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true,
     };
   }
   const [h, t, logs, nt, pr] = await Promise.all([
@@ -110,10 +112,12 @@ export async function loadAll(): Promise<AppData> {
       goals: Array.isArray(st.data.goals) ? (st.data.goals as string[]) : [],
       sync_token: st.data.sync_token ?? null,
       goal_label: st.data.goal_label ?? null,
+      streak_from: st.data.streak_from ?? null,
     },
     extrasReady: "vision" in st.data,
     syncReady: "sync_token" in st.data,
     labelReady: "goal_label" in st.data,
+    freshReady: "streak_from" in st.data,
     needsSetup: false,
     growReady: !!h.data?.length && "grow_pct" in h.data[0],
     dirReady: !!h.data?.length && "goal_dir" in h.data[0],

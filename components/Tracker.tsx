@@ -156,9 +156,10 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
       try { navigator.vibrate?.(8); } catch { /* not supported */ }
       if (date === today) {
         const nextLogs = { ...cur.logs, [date]: { ...(cur.logs[date] ?? {}), [h.id]: v } };
-        const after = streak(h, nextLogs, today);
+        const sf = cur.settings.streak_from;
+        const after = streak(h, nextLogs, today, sf);
 
-        if (after > streak(h, cur.logs, today) && MILESTONES.includes(after)) setToast(`🔥 ${after}-day streak: ${h.name}`);
+        if (after > streak(h, cur.logs, today, sf) && MILESTONES.includes(after)) setToast(`🔥 ${after}-day streak: ${h.name}`);
       }
     }
     patch((d) => {
@@ -278,7 +279,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
-          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
+          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
             <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} />
           )}

@@ -69,7 +69,7 @@ export function coachInsights(habits: Habit[], logs: Logs, notes: Notes, setting
 
   // Streak milestones within two days.
   const near = habits
-    .map((h) => ({ h, s: streak(h, logs, today) }))
+    .map((h) => ({ h, s: streak(h, logs, today, settings.streak_from) }))
     .map((x) => ({ ...x, m: MILESTONES.find((m) => m > x.s && m - x.s <= 2) }))
     .filter((x) => x.s >= 3 && x.m)
     .sort((a, b) => b.s - a.s)[0];
@@ -172,7 +172,7 @@ export function weeklyReview(habits: Habit[], logs: Logs, notes: Notes, settings
   const worst = [...rates].sort((a, b) => a.rate.pct - b.rate.pct)[0];
   const perfect = days.filter((k) => { const r = overall(habits, logs, [k]); return r.possible > 0 && r.done === r.possible; }).length;
   const end = days[days.length - 1];
-  const longest = habits.map((h) => ({ h, s: streak(h, logs, end) })).sort((a, b) => b.s - a.s)[0];
+  const longest = habits.map((h) => ({ h, s: streak(h, logs, end, settings.streak_from) })).sort((a, b) => b.s - a.s)[0];
   const dayRates = perDay(habits, logs, days).filter((d) => d.rate.possible > 0);
   const toughDay = [...dayRates].sort((a, b) => a.rate.pct - b.rate.pct)[0];
   const moodDays = days.filter((k) => notes[k]?.mood);

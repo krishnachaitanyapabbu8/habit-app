@@ -58,13 +58,13 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
     }
   }
   let best = 0, bestName = "";
-  for (const h of habits) { const s = streak(h, logs, today); if (s > best) { best = s; bestName = h.name; } }
+  for (const h of habits) { const s = streak(h, logs, today, settings.streak_from); if (s > best) { best = s; bestName = h.name; } }
 
   const isOpen = (h: Habit) => { const v = logs[sel]?.[h.id]; return !isDone(h, v, sel) && !isSkip(v); };
   const open = habits.filter(isOpen);
   const finished = habits.filter((h) => !isOpen(h));
   const renderRow = (h: Habit) => (
-    <HabitRow key={h.id} habit={h} date={sel} value={logs[sel]?.[h.id]} streakDays={streak(h, logs, today)} bestDays={bestStreak(h, logs, today)} startValue={goalDir(h) === "max" ? firstValue(h, logs) : null} onChange={(v) => onLog(h, sel, v)} />
+    <HabitRow key={h.id} habit={h} date={sel} value={logs[sel]?.[h.id]} streakDays={streak(h, logs, today, settings.streak_from)} bestDays={bestStreak(h, logs, today, settings.streak_from)} startValue={goalDir(h) === "max" ? firstValue(h, logs) : null} onChange={(v) => onLog(h, sel, v)} />
   );
 
   const span = diff(settings.challenge_start, settings.wedding_date) + 1;
