@@ -2,6 +2,8 @@ const TZ = "Asia/Kolkata";
 const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
 
 export const todayKey = (): string => fmt.format(new Date());
+/** The calendar day (in the app's timezone) of an ISO timestamp such as a row's created_at. */
+export const dateKey = (iso: string): string => fmt.format(new Date(iso));
 
 const parts = (k: string) => k.split("-").map(Number) as [number, number, number];
 const utc = (k: string) => { const [y, m, d] = parts(k); return Date.UTC(y, m - 1, d); };

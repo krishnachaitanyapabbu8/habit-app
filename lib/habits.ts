@@ -13,6 +13,8 @@ export interface Habit {
   cue?: string | null;
   /** Apple Health metric this habit is filled from (see HEALTH_METRICS), set by the iPhone Shortcut. */
   health_key?: string | null;
+  /** Day the habit was added (YYYY-MM-DD). Days before it are not counted as missed. */
+  created?: string;
   /** "min": reach at least the goal. "max": stay at or below it. Null means guess from the name and unit. */
   goal_dir?: "min" | "max" | null;
   position: number;

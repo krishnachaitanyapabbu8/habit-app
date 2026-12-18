@@ -328,3 +328,5 @@ details.vision>.goals{padding-left:20px}
 .srcs{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:.85rem}
 .srcs span{display:block;color:var(--muted);font-size:.78rem}
 .srcs a{color:var(--accent)}
+
+.g .c.miss{background:transparent;opacity:1;display:grid;place-items:center;color:var(--bad);font-size:.7rem;font-weight:700;line-height:1}

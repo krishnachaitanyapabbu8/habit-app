@@ -1,4 +1,5 @@
 import { sb } from "./supabase";
+import { dateKey } from "./dates";
 import { STARTER_HABITS, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task } from "./habits";
 
 export interface AppData {
@@ -95,7 +96,7 @@ export async function loadAll(): Promise<AppData> {
   for (const r of nt.error ? [] : nt.data ?? []) notes[r.log_date] = { note: r.note ?? "", mood: r.mood ?? null };
   return {
     habits: (h.data ?? []).map((r) => ({
-      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null, health_key: r.health_key ?? null, goal_dir: r.goal_dir ?? null,
+      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null, health_key: r.health_key ?? null, created: r.created_at ? dateKey(r.created_at) : undefined, goal_dir: r.goal_dir ?? null,
     })) as Habit[],
     tasks: (t.data ?? []) as Task[],
     logs,
