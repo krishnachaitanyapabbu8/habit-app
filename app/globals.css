@@ -350,3 +350,8 @@ details.vision>.goals{padding-left:20px}
 .wdstats span{font-size:.7rem;color:rgba(255,255,255,.8)}
 @media (prefers-reduced-motion:reduce){.wdpin{transition:none}}
 .mini.danger{border-color:var(--bad);color:var(--bad)}
+
+/* weekly partition in the 14-day grid */
+.g .wk{font-size:.6rem;font-family:var(--mono);color:var(--muted);text-align:center;border-bottom:2px solid var(--line);padding-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g .wk.cur{color:var(--accent);border-bottom-color:var(--accent)}
+.g .wsp{align-self:stretch;margin:0 auto;width:1px;background:var(--line)}

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { addDays, dayNum, diff, dow, longLabel } from "@/lib/dates";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { addDays, dayNum, diff, dow, dowIndex, longLabel, monthDay } from "@/lib/dates";
 import { bestStreak, firstValue, goalDir, isDone, isSkip, streak, type Habit, type LogValue, type Logs, type Notes, type Settings } from "@/lib/habits";
 import HabitRow from "./HabitRow";
 import Journal from "./Journal";
@@ -70,6 +70,12 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
   const span = diff(settings.challenge_start, settings.wedding_date) + 1;
   const dayN = Math.max(0, Math.min(span, diff(settings.challenge_start, today) + 1));
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
+  // Group the days into Monday-to-Sunday weeks so the grid can show a gap and a label per week.
+  const weeks = days.reduce<{ start: string; days: string[] }[]>((acc, k) => {
+    const last = acc[acc.length - 1];
+    if (last && dowIndex(k) !== 0) last.days.push(k); else acc.push({ start: k, days: [k] });
+    return acc;
+  }, []);
 
   return (
     <>
@@ -120,9 +126,16 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
       <section className="stack">
         <h2>Last 14 days</h2>
         <div className="gwrap">
-          <div className="g" style={{ gridTemplateColumns: "minmax(110px,auto) repeat(14,1fr)" }}>
+          <div className="g" style={{ gridTemplateColumns: `minmax(110px,auto) ${days.map((k, i) => (i > 0 && dowIndex(k) === 0 ? "10px " : "") + "1fr").join(" ")}` }}>
             <span />
-            {days.map((k) => <span key={k} className="hd">{dayNum(k)}<br />{dow(k)}</span>)}
+            {weeks.map((w, i) => (
+              <Fragment key={w.start}>
+                {i > 0 && <span className="wsp" />}
+                <span className={`wk${w.days.includes(today) ? " cur" : ""}`} style={{ gridColumn: `span ${w.days.length}` }} title={`Week of ${monthDay(w.start)}`}>{w.days.length >= 3 ? `${monthDay(w.start)} to ${dayNum(w.days[w.days.length - 1])}` : ""}</span>
+              </Fragment>
+            ))}
+            <span />
+            {days.map((k) => <Fragment key={k}>{dowIndex(k) === 0 && k !== days[0] && <span className="wsp" />}<span className="hd">{dayNum(k)}<br />{dow(k)}</span></Fragment>)}
             {habits.map((h) => (
               <Row key={h.id} h={h} days={days} logs={logs} sel={sel} today={today} from={settings.challenge_start} />
             ))}
@@ -148,7 +161,7 @@ function Row({ h, days, logs, sel, today, from }: { h: Habit; days: string[]; lo
         const past = !on && !rest && k < today;
         const before = past && !(!!since && k >= since); // habit didn't exist yet
         const miss = past && !before;
-        return <span key={k} className={`c${on ? " on" : ""}${rest ? " rest" : ""}${miss ? " miss" : ""}${before ? " before" : ""}${k === sel ? " now" : ""}`} title={`${h.name} · ${k}${on ? " · done" : rest ? " · rest day" : miss ? " · missed" : before ? " · before this habit was added" : ""}`}>{miss ? "✗" : ""}</span>;
+        return <Fragment key={k}>{dowIndex(k) === 0 && k !== days[0] && <span className="wsp" />}<span className={`c${on ? " on" : ""}${rest ? " rest" : ""}${miss ? " miss" : ""}${before ? " before" : ""}${k === sel ? " now" : ""}`} title={`${h.name} · ${k}${on ? " · done" : rest ? " · rest day" : miss ? " · missed" : before ? " · before this habit was added" : ""}`}>{miss ? "✗" : ""}</span></Fragment>;
       })}
     </>
   );
