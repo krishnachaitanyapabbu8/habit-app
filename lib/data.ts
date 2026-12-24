@@ -143,6 +143,24 @@ export async function saveLog(habitId: string, date: string, value: LogValue | n
   }
 }
 
+/**
+ * Start over from `today`: deletes every habit log and journal note, moves the challenge start to today,
+ * clears the streak reset and restarts growing goals from today. Habits, tasks, the goal date, the vision
+ * and profile are kept. Only the signed-in user's rows are touched (row-level security).
+ */
+export async function resetProgress(today: string): Promise<void> {
+  const s = sb();
+  fail((await s.from("habit_logs").delete().not("habit_id", "is", null)).error);
+  await s.from("day_notes").delete().not("log_date", "is", null); // table may not exist yet; nothing to clear then
+  const { data } = await s.auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new Error("Not signed in");
+  let { error } = await s.from("settings").update({ challenge_start: today, streak_from: null }).eq("user_id", uid);
+  if (error) ({ error } = await s.from("settings").update({ challenge_start: today }).eq("user_id", uid)); // streak_from column not added yet
+  fail(error);
+  await s.from("habits").update({ grow_from: today }).not("grow_pct", "is", null); // no-op / ignored when columns are missing
+}
+
 export async function addHabit(h: Omit<Habit, "id">): Promise<Habit> {
   const { data, error } = await sb().from("habits").insert(h).select("*").single();
   fail(error);

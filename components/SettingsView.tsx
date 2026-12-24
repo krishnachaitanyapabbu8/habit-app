@@ -15,6 +15,7 @@ interface Props {
   syncReady: boolean;
   labelReady: boolean;
   freshReady: boolean;
+  onResetAll: () => void;
   name: string | null;
   profileReady: boolean;
   onUpdateName: (name: string) => void;
@@ -22,7 +23,7 @@ interface Props {
   onAddFitness: () => void;
 }
 
-export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, freshReady, name, profileReady, onUpdateName, syncReady, onGenerateToken, onAddFitness }: Props) {
+export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, freshReady, onResetAll, name, profileReady, onUpdateName, syncReady, onGenerateToken, onAddFitness }: Props) {
   const [start, setStart] = useState(settings.challenge_start);
   const [wedding, setWedding] = useState(settings.wedding_date);
   const [err, setErr] = useState<string | null>(null);
@@ -184,6 +185,27 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
         <button type="button" className="mini" onClick={() => notify("Daily Arc", "Reminders are working.")} disabled={!prefs.on}>Send a test reminder</button>
         {note && <p className="hint bad" role="alert">{note}</p>}
         <p className="hint">Reminders fire while the app is open in a browser tab or installed on your phone. They are stored on this device only.</p>
+      </div>
+
+      <h2>Start over</h2>
+      <div className="card form">
+        <p className="hint">
+          Wipes all your ticks, numbers, rest days, moods and notes, then restarts the challenge, scores, streaks and
+          growing goals from today ({longLabel(todayKey())}). Your habits, tasks, goal date and vision stay. This cannot be undone,
+          so download your history first.
+        </p>
+        <button type="button" className="mini" onClick={onExport}>Download history (CSV) first</button>
+        <button
+          type="button"
+          className="mini danger"
+          onClick={() => {
+            if (!window.confirm("Delete ALL logged history and start everything fresh from today? This cannot be undone.")) return;
+            if (window.prompt("Type RESET to confirm") !== "RESET") return;
+            onResetAll();
+          }}
+        >
+          Reset everything, start today
+        </button>
       </div>
 
       <h2>Your data</h2>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { todayKey } from "@/lib/dates";
-import { loadAll, saveLog, saveName, saveNote, updateSettings, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, savePositions, type AppData } from "@/lib/data";
+import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, savePositions, type AppData } from "@/lib/data";
 import { HEALTH_METRICS, isDone, isSkip, streak, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
@@ -107,6 +107,15 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
   const onUpdateSettings = (p: Partial<Settings>) => {
     patch((d) => ({ ...d, settings: { ...d.settings, ...p } }));
     run(() => updateSettings(p));
+  };
+
+  const onResetAll = () => {
+    run(async () => {
+      await resetProgress(today);
+      await reload();
+      setSel(today);
+      setToast("Fresh start: everything begins today.");
+    });
   };
 
   const onUpdateName = (name: string) => {
@@ -279,7 +288,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
-          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
+          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} onResetAll={onResetAll} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
             <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} />
           )}

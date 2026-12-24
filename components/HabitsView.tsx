@@ -124,7 +124,7 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
             <span />
             {days.map((k) => <span key={k} className="hd">{dayNum(k)}<br />{dow(k)}</span>)}
             {habits.map((h) => (
-              <Row key={h.id} h={h} days={days} logs={logs} sel={sel} today={today} />
+              <Row key={h.id} h={h} days={days} logs={logs} sel={sel} today={today} from={settings.challenge_start} />
             ))}
           </div>
         </div>
@@ -133,10 +133,11 @@ export default function HabitsView({ habits, logs, settings, notes, notesReady, 
   );
 }
 
-function Row({ h, days, logs, sel, today }: { h: Habit; days: string[]; logs: Logs; sel: string; today: string }) {
+function Row({ h, days, logs, sel, today, from }: { h: Habit; days: string[]; logs: Logs; sel: string; today: string; from: string }) {
   // A day only counts as missed once the habit existed (added that day, or logged earlier) and the day is over.
   const firstLog = Object.keys(logs).filter((k) => logs[k]?.[h.id] !== undefined).sort()[0];
-  const since = [h.created, firstLog].filter((x): x is string => !!x).sort()[0];
+  const first = [h.created, firstLog].filter((x): x is string => !!x).sort()[0];
+  const since = first && first < from ? from : first; // nothing counts before the challenge start
   return (
     <>
       <span className="hn">{h.name}</span>

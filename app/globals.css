@@ -349,3 +349,4 @@ details.vision>.goals{padding-left:20px}
 .wdstats b{font-family:var(--mono);font-size:1.15rem;font-weight:500;color:#fff}
 .wdstats span{font-size:.7rem;color:rgba(255,255,255,.8)}
 @media (prefers-reduced-motion:reduce){.wdpin{transition:none}}
+.mini.danger{border-color:var(--bad);color:var(--bad)}
