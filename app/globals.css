@@ -127,15 +127,13 @@ button{cursor:pointer}
 .dhbar{flex-basis:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
 .dhbar i{display:block;height:100%;background:#fff;transition:width .4s}
 
-/* calendar: setup form, collapsed once a range is picked */
-.dtsetup{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:0 14px}
-.dtsetup>summary{list-style:none;cursor:pointer;padding:12px 0;font-weight:600;display:flex;align-items:center;gap:8px}
-.dtsetup>summary::-webkit-details-marker{display:none}
-.dtsetup>summary::after{content:"▾";color:var(--muted);margin-left:auto;transition:transform .2s}
-.dtsetup[open]>summary::after{transform:rotate(180deg)}
-.dtsetup>.dtform,.dtsetup>p{margin:0 0 14px}
+/* calendar: add-goal form and one card per goal */
 .dtform{display:flex;flex-wrap:wrap;gap:8px}
 .dtform input{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.addgoal input:first-of-type{flex:1;min-width:160px}
+.dtgoal{display:flex;flex-direction:column;gap:12px}
+.dtgoalbar{display:flex;align-items:center;gap:4px}
+.dtgoalbar .link{margin-left:auto}
 
 /* calendar: one wall-calendar grid per month, cycling through four accent themes */
 .dtgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;align-items:start}

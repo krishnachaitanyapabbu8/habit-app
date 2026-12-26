@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { todayKey } from "@/lib/dates";
-import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, savePositions, toggleStrike, type AppData } from "@/lib/data";
-import { HEALTH_METRICS, isDone, isSkip, streak, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
+import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, type AppData } from "@/lib/data";
+import { HEALTH_METRICS, isDone, isSkip, streak, type CalendarGoal, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
 import EditHabits from "./EditHabits";
@@ -111,13 +111,39 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
     run(() => updateSettings(p));
   };
 
-  const onToggleStrike = (date: string, on: boolean) => {
+  /* ---------- calendar ---------- */
+  const onToggleStrike = (goalId: string, date: string, on: boolean) => {
     patch((d) => {
-      const strikes = { ...d.strikes };
-      if (on) strikes[date] = true; else delete strikes[date];
-      return { ...d, strikes };
+      const forGoal = { ...(d.calendarStrikes[goalId] ?? {}) };
+      if (on) forGoal[date] = true; else delete forGoal[date];
+      return { ...d, calendarStrikes: { ...d.calendarStrikes, [goalId]: forGoal } };
     });
-    run(() => toggleStrike(date, on));
+    run(() => toggleStrike(goalId, date, on));
+  };
+
+  const onAddGoal = (g: { label: string; from_date: string; to_date: string }) => {
+    run(async () => {
+      const position = (dataRef.current?.calendarGoals.reduce((m, x) => Math.max(m, x.position), -1) ?? -1) + 1;
+      const goal = await addGoal({ ...g, position });
+      patch((d) => ({ ...d, calendarGoals: [...d.calendarGoals, goal] }));
+    });
+  };
+
+  const onUpdateGoal = (id: string, p: Partial<CalendarGoal>) => {
+    patch((d) => ({ ...d, calendarGoals: d.calendarGoals.map((g) => (g.id === id ? { ...g, ...p } : g)) }));
+    run(() => updateGoal(id, p));
+  };
+
+  const onDeleteGoal = (g: CalendarGoal) => {
+    if (!window.confirm(`Delete "${g.label || "this goal"}" and its struck-off days?`)) return;
+    patch((d) => ({ ...d, calendarGoals: d.calendarGoals.filter((x) => x.id !== g.id) }));
+    run(() => deleteGoal(g.id));
+  };
+
+  const onReorderGoals = (next: CalendarGoal[]) => {
+    const withPos = next.map((g, i) => ({ ...g, position: i }));
+    patch((d) => ({ ...d, calendarGoals: withPos }));
+    run(() => savePositions("calendar_goals", withPos));
   };
 
   const onResetAll = () => {
@@ -299,7 +325,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
-          {tab === "calendar" && <DayTracker settings={data.settings} ready={data.calendarReady} strikes={data.strikes} today={today} onUpdateSettings={onUpdateSettings} onToggleStrike={onToggleStrike} />}
+          {tab === "calendar" && <DayTracker goals={data.calendarGoals} strikes={data.calendarStrikes} ready={data.calendarReady} today={today} onAdd={onAddGoal} onUpdate={onUpdateGoal} onDelete={onDeleteGoal} onReorder={onReorderGoals} onToggleStrike={onToggleStrike} />}
           {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} onResetAll={onResetAll} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
             <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} taskPriorityReady={data.taskPriorityReady} />

@@ -48,10 +48,7 @@ create table public.settings (
   goals jsonb not null default '[]'::jsonb,
   sync_token text,
   goal_label text,
-  streak_from date,
-  calendar_from date,
-  calendar_to date,
-  calendar_label text
+  streak_from date
 );
 
 alter table public.habits enable row level security;
@@ -68,11 +65,25 @@ create policy "own tasks" on public.tasks for all
 create policy "own settings" on public.settings for all
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
--- A general countdown calendar: pick a from/to date range, then strike off each day as it passes.
+-- A day-tracker calendar: any number of goals, each with its own from/to range, each day strikeable.
+create table public.calendar_goals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  label text not null default '',
+  from_date date not null,
+  to_date date not null,
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.calendar_goals enable row level security;
+create policy "own calendar goals" on public.calendar_goals for all
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
 create table public.calendar_strikes (
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  goal_id uuid not null references public.calendar_goals on delete cascade,
   log_date date not null,
-  primary key (user_id, log_date)
+  primary key (user_id, goal_id, log_date)
 );
 alter table public.calendar_strikes enable row level security;
 create policy "own calendar strikes" on public.calendar_strikes for all

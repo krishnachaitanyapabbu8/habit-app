@@ -66,11 +66,15 @@ export interface Settings {
   goal_label: string | null;
   /** Streaks only count days from this date on ("fresh start"). Null means all history counts. */
   streak_from: string | null;
-  /** Start/end of the day-tracker calendar. Null until set. */
-  calendar_from: string | null;
-  calendar_to: string | null;
-  /** Heading for the day-tracker section, e.g. "Notice period". Null means the default "Calendar" wording. */
-  calendar_label: string | null;
+}
+
+/** A goal in the day-tracker calendar: a date range you fill in, with each day strikeable as it passes. */
+export interface CalendarGoal {
+  id: string;
+  label: string;
+  from_date: string;
+  to_date: string;
+  position: number;
 }
 
 /** A logged value: true (ticked), a number, an object of ticked parts, or "skip" (rest day, neither done nor missed). */

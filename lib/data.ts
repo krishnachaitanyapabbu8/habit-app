@@ -1,6 +1,6 @@
 import { sb } from "./supabase";
 import { dateKey } from "./dates";
-import { STARTER_HABITS, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task } from "./habits";
+import { STARTER_HABITS, type CalendarGoal, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task } from "./habits";
 
 export interface AppData {
   habits: Habit[];
@@ -30,14 +30,16 @@ export interface AppData {
   profileReady: boolean;
   /** False until supabase/migration-010-task-priority.sql has been run. */
   taskPriorityReady: boolean;
-  /** False until supabase/migration-011-day-tracker.sql has been run. */
+  /** False until supabase/migration-012-calendar-goals.sql has been run. */
   calendarReady: boolean;
-  /** Dates (YYYY-MM-DD) struck off in the day-tracker calendar. */
-  strikes: Record<string, true>;
+  /** Goals in the day-tracker calendar, each with its own date range. */
+  calendarGoals: CalendarGoal[];
+  /** calendarStrikes[goalId][date] = struck off. */
+  calendarStrikes: Record<string, Record<string, true>>;
 }
 
 const DEFAULT_DATES = { challenge_start: "2026-12-14", wedding_date: "2027-02-24" };
-const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [], sync_token: null, goal_label: null, streak_from: null, calendar_from: null, calendar_to: null, calendar_label: null };
+const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [], sync_token: null, goal_label: null, streak_from: null };
 
 function fail(e: { message: string } | null) {
   if (e) throw new Error(e.message);
@@ -52,13 +54,15 @@ async function fetchTasks(): Promise<{ tasks: Task[]; ready: boolean }> {
   return { tasks: (fallback.data ?? []).map((r) => ({ ...r, priority: null })) as Task[], ready: false };
 }
 
-/** Struck-off days in the day-tracker calendar; not ready until migration 011 has been run. */
-async function fetchStrikes(): Promise<{ strikes: Record<string, true>; ready: boolean }> {
-  const { data, error } = await sb().from("calendar_strikes").select("log_date");
-  if (error) return { strikes: {}, ready: false };
-  const strikes: Record<string, true> = {};
-  for (const r of data ?? []) strikes[r.log_date] = true;
-  return { strikes, ready: true };
+/** Calendar goals and their struck-off days; not ready until migration 012 has been run. */
+async function fetchCalendar(): Promise<{ goals: CalendarGoal[]; strikes: Record<string, Record<string, true>>; ready: boolean }> {
+  const g = await sb().from("calendar_goals").select("id, label, from_date, to_date, position").order("position");
+  if (g.error) return { goals: [], strikes: {}, ready: false };
+  const s = await sb().from("calendar_strikes").select("goal_id, log_date");
+  if (s.error) return { goals: (g.data ?? []) as CalendarGoal[], strikes: {}, ready: false };
+  const strikes: Record<string, Record<string, true>> = {};
+  for (const r of s.data ?? []) (strikes[r.goal_id] ??= {})[r.log_date] = true;
+  return { goals: (g.data ?? []) as CalendarGoal[], strikes, ready: true };
 }
 
 async function fetchLogs(): Promise<Logs> {
@@ -108,16 +112,16 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, strikes: {},
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, calendarGoals: [], calendarStrikes: {},
     };
   }
-  const [h, tRes, logs, nt, pr, stk] = await Promise.all([
+  const [h, tRes, logs, nt, pr, cal] = await Promise.all([
     s.from("habits").select("*").order("position"),
     fetchTasks(),
     fetchLogs(),
     s.from("day_notes").select("log_date, note, mood"),
     s.from("profiles").select("display_name").maybeSingle(),
-    fetchStrikes(),
+    fetchCalendar(),
   ]);
   fail(h.error);
   const notes: Notes = {};
@@ -137,9 +141,6 @@ export async function loadAll(): Promise<AppData> {
       sync_token: st.data.sync_token ?? null,
       goal_label: st.data.goal_label ?? null,
       streak_from: st.data.streak_from ?? null,
-      calendar_from: st.data.calendar_from ?? null,
-      calendar_to: st.data.calendar_to ?? null,
-      calendar_label: st.data.calendar_label ?? null,
     },
     extrasReady: "vision" in st.data,
     syncReady: "sync_token" in st.data,
@@ -153,8 +154,9 @@ export async function loadAll(): Promise<AppData> {
     notes,
     notesReady: !nt.error,
     taskPriorityReady: tRes.ready,
-    calendarReady: "calendar_from" in st.data && stk.ready,
-    strikes: stk.strikes,
+    calendarReady: cal.ready,
+    calendarGoals: cal.goals,
+    calendarStrikes: cal.strikes,
   };
 }
 
@@ -216,7 +218,7 @@ export async function deleteTask(id: string): Promise<void> {
 }
 
 /** Persist a new order: every row in `ordered` gets position = its index. */
-export async function savePositions(table: "habits" | "tasks", ordered: { id: string }[]): Promise<void> {
+export async function savePositions(table: "habits" | "tasks" | "calendar_goals", ordered: { id: string }[]): Promise<void> {
   const results = await Promise.all(ordered.map((r, i) => sb().from(table).update({ position: i }).eq("id", r.id)));
   for (const r of results) fail(r.error);
 }
@@ -229,12 +231,24 @@ export async function saveNote(date: string, n: { note: string; mood: number | n
   }
 }
 
-/** Strike a day in the day-tracker calendar on or off. */
-export async function toggleStrike(date: string, on: boolean): Promise<void> {
+export async function addGoal(g: { label: string; from_date: string; to_date: string; position: number }): Promise<CalendarGoal> {
+  const { data, error } = await sb().from("calendar_goals").insert(g).select("id, label, from_date, to_date, position").single();
+  fail(error);
+  return data as CalendarGoal;
+}
+export async function updateGoal(id: string, patch: Partial<CalendarGoal>): Promise<void> {
+  fail((await sb().from("calendar_goals").update(patch).eq("id", id)).error);
+}
+export async function deleteGoal(id: string): Promise<void> {
+  fail((await sb().from("calendar_goals").delete().eq("id", id)).error);
+}
+
+/** Strike a day in one calendar goal on or off. */
+export async function toggleStrike(goalId: string, date: string, on: boolean): Promise<void> {
   if (on) {
-    fail((await sb().from("calendar_strikes").upsert({ log_date: date }, { onConflict: "user_id,log_date" })).error);
+    fail((await sb().from("calendar_strikes").upsert({ goal_id: goalId, log_date: date }, { onConflict: "user_id,goal_id,log_date" })).error);
   } else {
-    fail((await sb().from("calendar_strikes").delete().eq("log_date", date)).error);
+    fail((await sb().from("calendar_strikes").delete().eq("goal_id", goalId).eq("log_date", date)).error);
   }
 }
 
