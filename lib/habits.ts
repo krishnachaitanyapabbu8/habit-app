@@ -24,12 +24,34 @@ export interface Habit {
   position: number;
 }
 
+export type Priority = "low" | "med" | "high";
+
 export interface Task {
   id: string;
   title: string;
   due_date: string | null;
   done: boolean;
+  /** Urgency flag. Null/undefined means none set; absent until migration 010 is run. */
+  priority?: Priority | null;
   position: number;
+}
+
+/** Cycle order for the priority button, and the rank used to sort by urgency (higher first). */
+export const PRIORITIES: { key: Priority; label: string }[] = [
+  { key: "high", label: "High" },
+  { key: "med", label: "Medium" },
+  { key: "low", label: "Low" },
+];
+
+export function priorityRank(p: Priority | null | undefined): number {
+  return p ? PRIORITIES.findIndex((x) => x.key === p) : PRIORITIES.length;
+}
+
+/** none -> high -> med -> low -> none */
+export function nextPriority(p: Priority | null | undefined): Priority | null {
+  if (!p) return "high";
+  const i = PRIORITIES.findIndex((x) => x.key === p);
+  return i < PRIORITIES.length - 1 ? PRIORITIES[i + 1].key : null;
 }
 
 export interface Settings {
@@ -44,6 +66,11 @@ export interface Settings {
   goal_label: string | null;
   /** Streaks only count days from this date on ("fresh start"). Null means all history counts. */
   streak_from: string | null;
+  /** Start/end of the day-tracker calendar. Null until set. */
+  calendar_from: string | null;
+  calendar_to: string | null;
+  /** Heading for the day-tracker section, e.g. "Notice period". Null means the default "Calendar" wording. */
+  calendar_label: string | null;
 }
 
 /** A logged value: true (ticked), a number, an object of ticked parts, or "skip" (rest day, neither done nor missed). */

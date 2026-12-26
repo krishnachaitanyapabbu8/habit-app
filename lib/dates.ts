@@ -24,3 +24,14 @@ export const dayNum = (k: string): number => parts(k)[2];
 export const dowIndex = (k: string): number => (new Date(utc(k)).getUTCDay() + 6) % 7;
 export const monthDay = (k: string): string =>
   new Date(utc(k)).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+export const monthLabel = (k: string): string =>
+  new Date(utc(k)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+export const weekdayLabel = (k: string): string =>
+  new Date(utc(k)).toLocaleDateString("en-IN", { weekday: "long", timeZone: "UTC" });
+
+/** Every date from `from` to `to` inclusive, in order. Empty if `to` is before `from`. */
+export function daysInRange(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let k = from; k <= to; k = addDays(k, 1)) out.push(k);
+  return out;
+}

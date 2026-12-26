@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { todayKey } from "@/lib/dates";
-import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, savePositions, type AppData } from "@/lib/data";
+import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, savePositions, toggleStrike, type AppData } from "@/lib/data";
 import { HEALTH_METRICS, isDone, isSkip, streak, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
@@ -12,6 +12,7 @@ import Wedding from "./Wedding";
 import InsightsView from "./InsightsView";
 import SettingsView from "./SettingsView";
 import VisionCard from "./VisionCard";
+import DayTracker from "./DayTracker";
 import Icon, { type IconName } from "./Icons";
 import ThemeToggle from "./ThemeToggle";
 import Toast from "./Toast";
@@ -19,14 +20,15 @@ import Logo from "./Logo";
 import Onboarding from "./Onboarding";
 
 const MILESTONES = [3, 7, 14, 21, 30, 45, 60, 75, 100];
-const TABS: { id: "habits" | "insights" | "tasks" | "settings"; label: string; icon: IconName }[] = [
+const TABS: { id: "habits" | "insights" | "tasks" | "calendar" | "settings"; label: string; icon: IconName }[] = [
   { id: "habits", label: "Habits", icon: "habits" },
   { id: "insights", label: "Insights", icon: "insights" },
   { id: "tasks", label: "Tasks", icon: "tasks" },
+  { id: "calendar", label: "Calendar", icon: "calendar" },
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 
-type Tab = "habits" | "insights" | "tasks" | "settings";
+type Tab = "habits" | "insights" | "tasks" | "calendar" | "settings";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 
@@ -107,6 +109,15 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
   const onUpdateSettings = (p: Partial<Settings>) => {
     patch((d) => ({ ...d, settings: { ...d.settings, ...p } }));
     run(() => updateSettings(p));
+  };
+
+  const onToggleStrike = (date: string, on: boolean) => {
+    patch((d) => {
+      const strikes = { ...d.strikes };
+      if (on) strikes[date] = true; else delete strikes[date];
+      return { ...d, strikes };
+    });
+    run(() => toggleStrike(date, on));
   };
 
   const onResetAll = () => {
@@ -288,9 +299,10 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
+          {tab === "calendar" && <DayTracker settings={data.settings} ready={data.calendarReady} strikes={data.strikes} onUpdateSettings={onUpdateSettings} onToggleStrike={onToggleStrike} />}
           {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} onResetAll={onResetAll} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
-            <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} />
+            <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} taskPriorityReady={data.taskPriorityReady} />
           )}
         </>
       )}

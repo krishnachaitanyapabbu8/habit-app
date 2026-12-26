@@ -33,6 +33,7 @@ create table public.tasks (
   due_date date,
   done boolean not null default false,
   done_at timestamptz,
+  priority text check (priority in ('low', 'med', 'high')),
   position int not null default 0,
   created_at timestamptz not null default now()
 );
@@ -47,7 +48,10 @@ create table public.settings (
   goals jsonb not null default '[]'::jsonb,
   sync_token text,
   goal_label text,
-  streak_from date
+  streak_from date,
+  calendar_from date,
+  calendar_to date,
+  calendar_label text
 );
 
 alter table public.habits enable row level security;
@@ -62,6 +66,16 @@ create policy "own logs" on public.habit_logs for all
 create policy "own tasks" on public.tasks for all
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "own settings" on public.settings for all
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- A general countdown calendar: pick a from/to date range, then strike off each day as it passes.
+create table public.calendar_strikes (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  log_date date not null,
+  primary key (user_id, log_date)
+);
+alter table public.calendar_strikes enable row level security;
+create policy "own calendar strikes" on public.calendar_strikes for all
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- Daily journal: one note and mood (1-5) per day.
