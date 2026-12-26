@@ -8,7 +8,6 @@ import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminder
 import HabitsView from "./HabitsView";
 import EditHabits from "./EditHabits";
 import TasksView from "./TasksView";
-import Wedding from "./Wedding";
 import InsightsView from "./InsightsView";
 import SettingsView from "./SettingsView";
 import VisionCard from "./VisionCard";
@@ -322,7 +321,6 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
         <Onboarding onDone={reload} />
       ) : (
         <>
-          <Wedding today={today} settings={data.settings} habits={data.habits} logs={data.logs} />
           <VisionCard settings={data.settings} ready={data.extrasReady} onSetup={() => setTab("settings")} />
           <nav className="tabs" role="tablist" aria-label="Sections">
             {TABS.map((t) => {

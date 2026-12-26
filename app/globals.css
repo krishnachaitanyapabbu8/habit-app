@@ -33,14 +33,6 @@ button{cursor:pointer}
 .form input{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .form .primary{margin-top:8px}
 
-.wedding{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:16px;padding:16px 18px}
-.wdnum{font-family:var(--mono);font-size:2.6rem;line-height:1;font-weight:500;color:var(--accent)}
-.wdtxt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:180px}
-.wdtxt b{font-family:var(--display);font-size:1.05rem}
-.wdtxt span{font-size:.85rem;color:var(--muted)}
-.wdbar{flex-basis:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
-.wdbar i{display:block;height:100%;background:var(--accent);transition:width .4s}
-
 .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
 .tabs button{border:0;background:transparent;border-radius:9px;padding:9px 4px;font-size:.9rem;font-weight:600;color:var(--muted)}
 .tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -278,14 +270,6 @@ button{touch-action:manipulation}
 .topbtns{display:flex;align-items:center;gap:4px}
 .iconbtn{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 
-/* hero: wedding countdown */
-.wedding{background:linear-gradient(135deg,var(--hero-a),var(--hero-b));border:0;border-left:0;color:#fff;box-shadow:0 8px 24px rgba(11,79,102,.25);position:relative;overflow:hidden}
-.wedding::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),transparent 70%);pointer-events:none}
-.wdnum{color:#fff}
-.wdtxt span{color:rgba(255,255,255,.8)}
-.wdbar{background:rgba(255,255,255,.25)}
-.wdbar i{background:#fff}
-
 /* vision: collapsed by default */
 details.vision{padding:0}
 details.vision>summary{list-style:none;cursor:pointer;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -386,18 +370,6 @@ details.vision>.goals{padding-left:20px}
 
 .g .c.before{background:var(--good);opacity:.5}
 
-/* countdown card: milestones, phase line, stats */
-.wdtrack{position:relative;flex-basis:100%;height:14px;display:flex;align-items:center}
-.wdtrack .wdbar{flex:1;height:8px;border-radius:4px}
-.wdmark{position:absolute;top:50%;width:2px;height:12px;margin-left:-1px;transform:translateY(-50%);background:rgba(255,255,255,.35);border-radius:1px}
-.wdmark.hit{background:rgba(255,255,255,.9)}
-.wdpin{position:absolute;top:50%;width:14px;height:14px;margin-left:-7px;transform:translateY(-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.28);transition:left .4s}
-.wdphase{flex-basis:100%;margin:0;font-size:.85rem;color:rgba(255,255,255,.88)}
-.wdstats{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;list-style:none;margin:2px 0 0;padding:0}
-.wdstats li{display:flex;flex-direction:column;gap:1px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 10px;backdrop-filter:blur(2px)}
-.wdstats b{font-family:var(--mono);font-size:1.15rem;font-weight:500;color:#fff}
-.wdstats span{font-size:.7rem;color:rgba(255,255,255,.8)}
-@media (prefers-reduced-motion:reduce){.wdpin{transition:none}}
 .mini.danger{border-color:var(--bad);color:var(--bad)}
 
 /* weekly partition in the 14-day grid */
