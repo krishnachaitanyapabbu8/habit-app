@@ -141,10 +141,10 @@ function GoalCard({
       </div>
 
       <section className="dthero" aria-live="polite">
-        <span className="dthnum">{pct}%</span>
+        <span className="dthnum">{left > 0 ? left : "✓"}</span>
         <div className="dhtxt">
           <b>{goal.label || "Goal"}</b>
-          <span>{struck} of {days.length} days struck off{left ? ` · ${left} to go` : " · all done"}{goal.auto_strike ? " · auto-striking" : ""}</span>
+          <span>{left > 0 ? `${left} day${left === 1 ? "" : "s"} to go` : "All done"} · {struck} of {days.length} struck off ({pct}%){goal.auto_strike ? " · auto-striking" : ""}</span>
         </div>
         <div className="dhbar"><i style={{ width: `${pct}%` }} /></div>
       </section>
