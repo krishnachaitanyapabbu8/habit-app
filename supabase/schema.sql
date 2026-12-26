@@ -72,6 +72,7 @@ create table public.calendar_goals (
   label text not null default '',
   from_date date not null,
   to_date date not null,
+  auto_strike boolean not null default false,
   position int not null default 0,
   created_at timestamptz not null default now()
 );

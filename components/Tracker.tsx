@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { todayKey } from "@/lib/dates";
-import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, type AppData } from "@/lib/data";
+import { daysInRange, todayKey } from "@/lib/dates";
+import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, type AppData } from "@/lib/data";
 import { HEALTH_METRICS, isDone, isSkip, streak, type CalendarGoal, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
@@ -145,6 +145,24 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
     patch((d) => ({ ...d, calendarGoals: withPos }));
     run(() => savePositions("calendar_goals", withPos));
   };
+
+  // Auto-strike: for any goal with it turned on, strike off days before today that aren't struck yet.
+  // Re-runs whenever data or the date changes; harmless once caught up, since it's a no-op when nothing is missing.
+  useEffect(() => {
+    if (!data) return;
+    for (const g of data.calendarGoals) {
+      if (!g.auto_strike) continue;
+      const goalId = g.id;
+      const missing = daysInRange(g.from_date, g.to_date).filter((k) => k < today && !data.calendarStrikes[goalId]?.[k]);
+      if (!missing.length) continue;
+      patch((d) => {
+        const forGoal = { ...(d.calendarStrikes[goalId] ?? {}) };
+        for (const k of missing) forGoal[k] = true;
+        return { ...d, calendarStrikes: { ...d.calendarStrikes, [goalId]: forGoal } };
+      });
+      run(() => strikeDays(goalId, missing));
+    }
+  }, [data, today]);
 
   const onResetAll = () => {
     run(async () => {
@@ -325,7 +343,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
-          {tab === "calendar" && <DayTracker goals={data.calendarGoals} strikes={data.calendarStrikes} ready={data.calendarReady} today={today} onAdd={onAddGoal} onUpdate={onUpdateGoal} onDelete={onDeleteGoal} onReorder={onReorderGoals} onToggleStrike={onToggleStrike} />}
+          {tab === "calendar" && <DayTracker goals={data.calendarGoals} strikes={data.calendarStrikes} ready={data.calendarReady} autoStrikeReady={data.autoStrikeReady} today={today} onAdd={onAddGoal} onUpdate={onUpdateGoal} onDelete={onDeleteGoal} onReorder={onReorderGoals} onToggleStrike={onToggleStrike} />}
           {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} onResetAll={onResetAll} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
             <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} taskPriorityReady={data.taskPriorityReady} />

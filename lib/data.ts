@@ -32,6 +32,8 @@ export interface AppData {
   taskPriorityReady: boolean;
   /** False until supabase/migration-012-calendar-goals.sql has been run. */
   calendarReady: boolean;
+  /** False until supabase/migration-013-auto-strike.sql has been run. */
+  autoStrikeReady: boolean;
   /** Goals in the day-tracker calendar, each with its own date range. */
   calendarGoals: CalendarGoal[];
   /** calendarStrikes[goalId][date] = struck off. */
@@ -55,14 +57,24 @@ async function fetchTasks(): Promise<{ tasks: Task[]; ready: boolean }> {
 }
 
 /** Calendar goals and their struck-off days; not ready until migration 012 has been run. */
-async function fetchCalendar(): Promise<{ goals: CalendarGoal[]; strikes: Record<string, Record<string, true>>; ready: boolean }> {
-  const g = await sb().from("calendar_goals").select("id, label, from_date, to_date, position").order("position");
-  if (g.error) return { goals: [], strikes: {}, ready: false };
+async function fetchCalendar(): Promise<{ goals: CalendarGoal[]; strikes: Record<string, Record<string, true>>; ready: boolean; autoStrikeReady: boolean }> {
+  let goals: CalendarGoal[];
+  let autoStrikeReady = true;
+  const g = await sb().from("calendar_goals").select("id, label, from_date, to_date, auto_strike, position").order("position");
+  if (!g.error) {
+    goals = (g.data ?? []) as CalendarGoal[];
+  } else {
+    // auto_strike column not added yet (migration 013 not run): fall back to a plain select.
+    const plain = await sb().from("calendar_goals").select("id, label, from_date, to_date, position").order("position");
+    if (plain.error) return { goals: [], strikes: {}, ready: false, autoStrikeReady: false };
+    goals = (plain.data ?? []).map((r) => ({ ...r, auto_strike: false })) as CalendarGoal[];
+    autoStrikeReady = false;
+  }
   const s = await sb().from("calendar_strikes").select("goal_id, log_date");
-  if (s.error) return { goals: (g.data ?? []) as CalendarGoal[], strikes: {}, ready: false };
+  if (s.error) return { goals, strikes: {}, ready: false, autoStrikeReady };
   const strikes: Record<string, Record<string, true>> = {};
   for (const r of s.data ?? []) (strikes[r.goal_id] ??= {})[r.log_date] = true;
-  return { goals: (g.data ?? []) as CalendarGoal[], strikes, ready: true };
+  return { goals, strikes, ready: true, autoStrikeReady };
 }
 
 async function fetchLogs(): Promise<Logs> {
@@ -112,7 +124,7 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, calendarGoals: [], calendarStrikes: {},
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {},
     };
   }
   const [h, tRes, logs, nt, pr, cal] = await Promise.all([
@@ -155,6 +167,7 @@ export async function loadAll(): Promise<AppData> {
     notesReady: !nt.error,
     taskPriorityReady: tRes.ready,
     calendarReady: cal.ready,
+    autoStrikeReady: cal.autoStrikeReady,
     calendarGoals: cal.goals,
     calendarStrikes: cal.strikes,
   };
@@ -232,9 +245,11 @@ export async function saveNote(date: string, n: { note: string; mood: number | n
 }
 
 export async function addGoal(g: { label: string; from_date: string; to_date: string; position: number }): Promise<CalendarGoal> {
-  const { data, error } = await sb().from("calendar_goals").insert(g).select("id, label, from_date, to_date, position").single();
-  fail(error);
-  return data as CalendarGoal;
+  const r = await sb().from("calendar_goals").insert(g).select("id, label, from_date, to_date, auto_strike, position").single();
+  if (!r.error) return r.data as CalendarGoal;
+  const retry = await sb().from("calendar_goals").insert(g).select("id, label, from_date, to_date, position").single(); // auto_strike column not added yet
+  fail(retry.error);
+  return { ...(retry.data as object), auto_strike: false } as CalendarGoal;
 }
 export async function updateGoal(id: string, patch: Partial<CalendarGoal>): Promise<void> {
   fail((await sb().from("calendar_goals").update(patch).eq("id", id)).error);
@@ -250,6 +265,13 @@ export async function toggleStrike(goalId: string, date: string, on: boolean): P
   } else {
     fail((await sb().from("calendar_strikes").delete().eq("goal_id", goalId).eq("log_date", date)).error);
   }
+}
+
+/** Strike off several days in one goal at once (the auto-strike catch-up sweep). */
+export async function strikeDays(goalId: string, dates: string[]): Promise<void> {
+  if (!dates.length) return;
+  const rows = dates.map((log_date) => ({ goal_id: goalId, log_date }));
+  fail((await sb().from("calendar_strikes").upsert(rows, { onConflict: "user_id,goal_id,log_date" })).error);
 }
 
 export async function updateSettings(patch: Partial<Settings>): Promise<void> {

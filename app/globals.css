@@ -152,6 +152,11 @@ button{cursor:pointer}
 .dtcell.now{outline:2px solid var(--accent);outline-offset:1px}
 .dtcell.on{background:color-mix(in srgb,var(--good) 20%,var(--surface));border-color:var(--good);color:var(--good);text-decoration:line-through;animation:pop .3s ease}
 .dtcell.on::after{content:"✓";position:absolute;top:-6px;right:-6px;width:15px;height:15px;border-radius:50%;background:var(--good);color:#fff;font-size:.6rem;font-weight:700;display:grid;place-items:center;line-height:1}
+.dtcell.auto{cursor:default;opacity:.85}
+.dtcell:disabled{cursor:default}
+
+/* calendar: per-goal auto-strike toggle */
+.dtauto{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--ink)}
 .due{display:flex;flex-direction:column;align-items:flex-end;font-size:.7rem;color:var(--muted);position:relative}
 .due input{width:7.2rem;padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:.75rem}
 .due.late small{color:var(--bad);font-weight:600}

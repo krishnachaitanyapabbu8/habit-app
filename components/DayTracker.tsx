@@ -9,6 +9,7 @@ interface Props {
   goals: CalendarGoal[];
   strikes: Record<string, Record<string, true>>;
   ready: boolean;
+  autoStrikeReady: boolean;
   today: string;
   onAdd: (g: { label: string; from_date: string; to_date: string }) => void;
   onUpdate: (id: string, patch: Partial<CalendarGoal>) => void;
@@ -40,7 +41,7 @@ function toGrid(days: string[]): (string | null)[] {
   return cells;
 }
 
-export default function DayTracker({ goals, strikes, ready, today, onAdd, onUpdate, onDelete, onReorder, onToggleStrike }: Props) {
+export default function DayTracker({ goals, strikes, ready, autoStrikeReady, today, onAdd, onUpdate, onDelete, onReorder, onToggleStrike }: Props) {
   const [label, setLabel] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -85,6 +86,7 @@ export default function DayTracker({ goals, strikes, ready, today, onAdd, onUpda
               goal={goal}
               strikes={strikes[goal.id] ?? {}}
               today={today}
+              autoStrikeReady={autoStrikeReady}
               handle={handle}
               onUpdate={onUpdate}
               onDelete={onDelete}
@@ -98,11 +100,12 @@ export default function DayTracker({ goals, strikes, ready, today, onAdd, onUpda
 }
 
 function GoalCard({
-  goal, strikes, today, handle, onUpdate, onDelete, onToggleStrike,
+  goal, strikes, today, autoStrikeReady, handle, onUpdate, onDelete, onToggleStrike,
 }: {
   goal: CalendarGoal;
   strikes: Record<string, true>;
   today: string;
+  autoStrikeReady: boolean;
   handle: HandleProps;
   onUpdate: (id: string, patch: Partial<CalendarGoal>) => void;
   onDelete: (g: CalendarGoal) => void;
@@ -141,7 +144,7 @@ function GoalCard({
         <span className="dthnum">{pct}%</span>
         <div className="dhtxt">
           <b>{goal.label || "Goal"}</b>
-          <span>{struck} of {days.length} days struck off{left ? ` · ${left} to go` : " · all done"}</span>
+          <span>{struck} of {days.length} days struck off{left ? ` · ${left} to go` : " · all done"}{goal.auto_strike ? " · auto-striking" : ""}</span>
         </div>
         <div className="dhbar"><i style={{ width: `${pct}%` }} /></div>
       </section>
@@ -160,6 +163,14 @@ function GoalCard({
         </form>
       )}
       {editing && from && to && from > to && <p className="hint bad">The to date is before the from date, so it was not saved.</p>}
+      {editing && (autoStrikeReady ? (
+        <label className="dtauto">
+          <input type="checkbox" checked={goal.auto_strike} onChange={(e) => onUpdate(goal.id, { auto_strike: e.target.checked })} />
+          <span>Automatically strike off days once they&apos;re over</span>
+        </label>
+      ) : (
+        <p className="hint bad">To turn on auto-strike, run supabase/migration-013-auto-strike.sql in Supabase, then reload.</p>
+      ))}
 
       <div className="dtgrid">
         {months.map((m, i) => {
@@ -173,14 +184,16 @@ function GoalCard({
                   if (!k) return <span key={j} className="dtcell pad" aria-hidden="true" />;
                   const on = !!strikes[k];
                   const isToday = k === today;
+                  const auto = goal.auto_strike && k < today; // managed by the auto-strike sweep, not tappable
                   return (
                     <button
                       key={k}
                       type="button"
-                      className={`dtcell${on ? " on" : ""}${isToday ? " now" : ""}`}
+                      disabled={auto}
+                      className={`dtcell${on ? " on" : ""}${isToday ? " now" : ""}${auto ? " auto" : ""}`}
                       aria-pressed={on}
-                      aria-label={`${weekdayLabel(k)}, ${k}${on ? ", struck off" : ""}${isToday ? ", today" : ""}`}
-                      title={weekdayShort(k)}
+                      aria-label={`${weekdayLabel(k)}, ${k}${on ? ", struck off" : ""}${isToday ? ", today" : ""}${auto ? ", managed automatically" : ""}`}
+                      title={auto ? "Struck off automatically" : weekdayShort(k)}
                       onClick={() => onToggleStrike(goal.id, k, !on)}
                     >
                       {Number(k.slice(8))}

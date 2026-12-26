@@ -74,6 +74,8 @@ export interface CalendarGoal {
   label: string;
   from_date: string;
   to_date: string;
+  /** When true, days before today are struck off automatically instead of needing a tap. */
+  auto_strike: boolean;
   position: number;
 }
 
