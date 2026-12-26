@@ -28,6 +28,8 @@ export const monthLabel = (k: string): string =>
   new Date(utc(k)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 export const weekdayLabel = (k: string): string =>
   new Date(utc(k)).toLocaleDateString("en-IN", { weekday: "long", timeZone: "UTC" });
+export const weekdayShort = (k: string): string =>
+  new Date(utc(k)).toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" });
 
 /** Every date from `from` to `to` inclusive, in order. Empty if `to` is before `from`. */
 export function daysInRange(from: string, to: string): string[] {

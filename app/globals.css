@@ -41,7 +41,7 @@ button{cursor:pointer}
 .wdbar{flex-basis:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .wdbar i{display:block;height:100%;background:var(--accent);transition:width .4s}
 
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
 .tabs button{border:0;background:transparent;border-radius:9px;padding:9px 4px;font-size:.9rem;font-weight:600;color:var(--muted)}
 .tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
 
@@ -117,16 +117,43 @@ button{cursor:pointer}
 .prioflag.on-med{color:var(--warn)}
 .prioflag.on-low{color:var(--accent)}
 
+/* calendar: hero progress banner, same language as the wedding countdown */
+.dthero{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-radius:16px;padding:16px 18px;background:linear-gradient(135deg,var(--hero-a),var(--hero-b));color:#fff;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(11,79,102,.25)}
+.dthero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),transparent 70%);pointer-events:none}
+.dthnum{font-family:var(--mono);font-size:2.6rem;line-height:1;font-weight:500;color:#fff}
+.dhtxt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:180px}
+.dhtxt b{font-family:var(--display);font-size:1.05rem}
+.dhtxt span{font-size:.85rem;color:rgba(255,255,255,.8)}
+.dhbar{flex-basis:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+.dhbar i{display:block;height:100%;background:#fff;transition:width .4s}
+
+/* calendar: setup form, collapsed once a range is picked */
+.dtsetup{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:0 14px}
+.dtsetup>summary{list-style:none;cursor:pointer;padding:12px 0;font-weight:600;display:flex;align-items:center;gap:8px}
+.dtsetup>summary::-webkit-details-marker{display:none}
+.dtsetup>summary::after{content:"▾";color:var(--muted);margin-left:auto;transition:transform .2s}
+.dtsetup[open]>summary::after{transform:rotate(180deg)}
+.dtsetup>.dtform,.dtsetup>p{margin:0 0 14px}
 .dtform{display:flex;flex-wrap:wrap;gap:8px}
-.dtform input{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
-.dtgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:start}
-.dtmonth{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
-.dthead{background:var(--accent);color:var(--accent-ink);font-weight:700;padding:10px 14px}
-.dtday{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:9px 14px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
-.dtmonth .dtday:first-of-type{border-top:0}
-.dtday.on{color:var(--muted);text-decoration:line-through;background:color-mix(in srgb,var(--good) 10%,transparent)}
-.dtdate{font-family:var(--mono);font-weight:600;flex:none;width:1.6rem}
-.dtdow{flex:1;text-align:right}
+.dtform input{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+
+/* calendar: one wall-calendar grid per month, cycling through four accent themes */
+.dtgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;align-items:start}
+.dtmonth{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow);animation:rise .3s ease both}
+.dthead{display:flex;align-items:baseline;justify-content:space-between;color:#fff;font-weight:700;padding:12px 14px}
+.dthead span{font-family:var(--mono);font-weight:600;font-size:.8rem;opacity:.85}
+.dtmonth.t0 .dthead{background:linear-gradient(135deg,var(--hero-a),var(--hero-b))}
+.dtmonth.t1 .dthead{background:linear-gradient(135deg,var(--warn),color-mix(in srgb,var(--warn) 55%,black))}
+.dtmonth.t2 .dthead{background:linear-gradient(135deg,var(--good),color-mix(in srgb,var(--good) 55%,black))}
+.dtmonth.t3 .dthead{background:linear-gradient(135deg,var(--bad),color-mix(in srgb,var(--bad) 55%,black))}
+.dtwk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:10px 10px 0}
+.dtwk span{text-align:center;font-size:.65rem;font-weight:700;color:var(--muted)}
+.dtdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:6px 10px 12px}
+.dtcell{position:relative;aspect-ratio:1;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-family:var(--mono);font-weight:600;font-size:.8rem;color:var(--ink);cursor:pointer;min-height:0}
+.dtcell.pad{border-color:transparent;background:transparent;cursor:default}
+.dtcell.now{outline:2px solid var(--accent);outline-offset:1px}
+.dtcell.on{background:color-mix(in srgb,var(--good) 20%,var(--surface));border-color:var(--good);color:var(--good);text-decoration:line-through;animation:pop .3s ease}
+.dtcell.on::after{content:"✓";position:absolute;top:-6px;right:-6px;width:15px;height:15px;border-radius:50%;background:var(--good);color:#fff;font-size:.6rem;font-weight:700;display:grid;place-items:center;line-height:1}
 .due{display:flex;flex-direction:column;align-items:flex-end;font-size:.7rem;color:var(--muted);position:relative}
 .due input{width:7.2rem;padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:.75rem}
 .due.late small{color:var(--bad);font-weight:600}
@@ -266,7 +293,7 @@ details.vision>.vtext,details.vision>.goals{margin:0 16px 14px}
 details.vision>.goals{padding-left:20px}
 
 /* bottom tab bar */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:none;display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:0;border-top:1px solid var(--line);border-radius:0;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:6px max(8px,calc((100% - 680px)/2)) calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(15,28,36,.06)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:none;display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:0;border-top:1px solid var(--line);border-radius:0;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:6px max(8px,calc((100% - 680px)/2)) calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(15,28,36,.06)}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 2px;border-radius:12px;background:transparent;color:var(--muted);font-size:.7rem;font-weight:600}
 .tabs button[aria-selected="true"]{background:transparent;color:var(--accent)}
 .tabs button[aria-selected="true"] .ticon{background:color-mix(in srgb,var(--accent) 14%,transparent)}
