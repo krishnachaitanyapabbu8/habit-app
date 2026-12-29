@@ -11,7 +11,11 @@ export function sb(): SupabaseClient {
     const url = SUPABASE_URL;
     const key = SUPABASE_KEY;
     if (!url || !key) throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY");
-    client = createClient(url, key);
+    // In the browser, go through this site's own /sb proxy (see next.config.mjs) so networks that block
+    // supabase.co still work. Keep the original storage key so existing sign-ins survive the switch.
+    const ref = new URL(url).hostname.split(".")[0];
+    const viaProxy = typeof window !== "undefined" && window.location.protocol.startsWith("http");
+    client = createClient(viaProxy ? `${window.location.origin}/sb` : url, key, { auth: { storageKey: `sb-${ref}-auth-token` } });
   }
   return client;
 }
