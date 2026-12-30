@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { daysInRange, todayKey } from "@/lib/dates";
-import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, type AppData } from "@/lib/data";
+import { addDays, daysInRange, monthDay, todayKey } from "@/lib/dates";
+import { isDue, markDone, upcoming, type Reminder } from "@/lib/repeat";
+import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, addRepeat, updateRepeat, deleteRepeat, type AppData } from "@/lib/data";
 import { HEALTH_METRICS, isDone, isSkip, streak, type CalendarGoal, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
@@ -12,6 +13,7 @@ import InsightsView from "./InsightsView";
 import SettingsView from "./SettingsView";
 import VisionCard from "./VisionCard";
 import DayTracker from "./DayTracker";
+import RepeatReminders, { RepeatBanner } from "./RepeatReminders";
 import Icon, { type IconName } from "./Icons";
 import ThemeToggle from "./ThemeToggle";
 import Toast from "./Toast";
@@ -144,6 +146,49 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
     patch((d) => ({ ...d, calendarGoals: withPos }));
     run(() => savePositions("calendar_goals", withPos));
   };
+
+  /* ---------- repeat reminders ---------- */
+  const onAddRepeat = (r: { label: string; next_date: string; every_days: number; total: number | null }) => {
+    run(async () => {
+      const position = (dataRef.current?.repeats.reduce((m, x) => Math.max(m, x.position), -1) ?? -1) + 1;
+      const created = await addRepeat({ ...r, position });
+      patch((d) => ({ ...d, repeats: [...d.repeats, created] }));
+    });
+  };
+  const onUpdateRepeat = (id: string, p: Partial<Reminder>) => {
+    patch((d) => ({ ...d, repeats: d.repeats.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
+    run(() => updateRepeat(id, p));
+  };
+  const onDeleteRepeat = (r: Reminder) => {
+    if (!window.confirm(`Delete the reminder "${r.label || "Reminder"}"?`)) return;
+    patch((d) => ({ ...d, repeats: d.repeats.filter((x) => x.id !== r.id) }));
+    run(() => deleteRepeat(r.id));
+  };
+  const onDoneRepeat = (r: Reminder) => {
+    const p = markDone(r, today);
+    onUpdateRepeat(r.id, p);
+    const finished = r.total !== null && p.done_count >= r.total;
+    setToast(finished ? `${r.label || "Reminder"}: that was the last one. Well done!` : `${r.label || "Reminder"} done. Next: ${monthDay(p.next_date)}.`);
+  };
+  const onSnoozeRepeat = (r: Reminder) => onUpdateRepeat(r.id, { next_date: addDays(r.next_date < today ? today : r.next_date, 1) });
+
+  // A browser notification once a day per due reminder, while the app is open.
+  useEffect(() => {
+    if (!data?.repeatReady) return;
+    for (const r of data.repeats) {
+      if (!isDue(r, today)) continue;
+      const key = `repeat-notified:${r.id}:${today}`;
+      try {
+        if (localStorage.getItem(key)) continue;
+        localStorage.setItem(key, "1");
+      } catch { /* storage blocked: skip the notification rather than repeat it */ continue; }
+      notify("Daily Arc", `${r.label || "Reminder"} is due today.`);
+    }
+  }, [data?.repeats, data?.repeatReady, today]);
+
+  // Dates to mark on the calendar grids: the next few due dates of every reminder.
+  const reminderDates: Record<string, string> = {};
+  for (const r of data?.repeats ?? []) for (const k of upcoming(r, 12)) reminderDates[k] ??= r.label || "Reminder";
 
   // Auto-strike: for any goal with it turned on, strike off days before today that aren't struck yet.
   // Re-runs whenever data or the date changes; harmless once caught up, since it's a no-op when nothing is missing.
@@ -322,6 +367,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
       ) : (
         <>
           <VisionCard settings={data.settings} ready={data.extrasReady} onSetup={() => setTab("settings")} />
+          {data.repeatReady && <RepeatBanner reminders={data.repeats} today={today} onDone={onDoneRepeat} onSnooze={onSnoozeRepeat} />}
           <nav className="tabs" role="tablist" aria-label="Sections">
             {TABS.map((t) => {
               const open = t.id === "tasks" ? data.tasks.filter((x) => !x.done).length : 0;
@@ -341,7 +387,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
-          {tab === "calendar" && <DayTracker goals={data.calendarGoals} strikes={data.calendarStrikes} ready={data.calendarReady} autoStrikeReady={data.autoStrikeReady} today={today} onAdd={onAddGoal} onUpdate={onUpdateGoal} onDelete={onDeleteGoal} onReorder={onReorderGoals} onToggleStrike={onToggleStrike} />}
+          {tab === "calendar" && <><RepeatReminders reminders={data.repeats} ready={data.repeatReady} today={today} onAdd={onAddRepeat} onUpdate={onUpdateRepeat} onDelete={onDeleteRepeat} onDone={onDoneRepeat} onSnooze={onSnoozeRepeat} /><DayTracker reminderDates={reminderDates} goals={data.calendarGoals} strikes={data.calendarStrikes} ready={data.calendarReady} autoStrikeReady={data.autoStrikeReady} today={today} onAdd={onAddGoal} onUpdate={onUpdateGoal} onDelete={onDeleteGoal} onReorder={onReorderGoals} onToggleStrike={onToggleStrike} /></>}
           {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} onResetAll={onResetAll} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
             <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} taskPriorityReady={data.taskPriorityReady} />

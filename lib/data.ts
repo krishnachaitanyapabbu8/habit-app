@@ -1,5 +1,6 @@
 import { sb } from "./supabase";
 import { dateKey } from "./dates";
+import type { Reminder } from "./repeat";
 import { STARTER_HABITS, type CalendarGoal, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task } from "./habits";
 
 export interface AppData {
@@ -38,6 +39,10 @@ export interface AppData {
   calendarGoals: CalendarGoal[];
   /** calendarStrikes[goalId][date] = struck off. */
   calendarStrikes: Record<string, Record<string, true>>;
+  /** False until supabase/migration-014-repeat-reminders.sql has been run. */
+  repeatReady: boolean;
+  /** Repeating reminders such as "change aligner every 15 days". */
+  repeats: Reminder[];
 }
 
 const DEFAULT_DATES = { challenge_start: "2026-12-14", wedding_date: "2027-02-24" };
@@ -75,6 +80,15 @@ async function fetchCalendar(): Promise<{ goals: CalendarGoal[]; strikes: Record
   const strikes: Record<string, Record<string, true>> = {};
   for (const r of s.data ?? []) (strikes[r.goal_id] ??= {})[r.log_date] = true;
   return { goals, strikes, ready: true, autoStrikeReady };
+}
+
+const REPEAT_COLS = "id, label, next_date, every_days, total, done_count, last_done, position";
+
+/** Repeat reminders; not ready until migration 014 has been run. */
+async function fetchRepeats(): Promise<{ repeats: Reminder[]; ready: boolean }> {
+  const r = await sb().from("repeat_reminders").select(REPEAT_COLS).order("position");
+  if (r.error) return { repeats: [], ready: false };
+  return { repeats: (r.data ?? []) as Reminder[], ready: true };
 }
 
 async function fetchLogs(): Promise<Logs> {
@@ -124,16 +138,17 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {},
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {}, repeatReady: true, repeats: [],
     };
   }
-  const [h, tRes, logs, nt, pr, cal] = await Promise.all([
+  const [h, tRes, logs, nt, pr, cal, rep] = await Promise.all([
     s.from("habits").select("*").order("position"),
     fetchTasks(),
     fetchLogs(),
     s.from("day_notes").select("log_date, note, mood"),
     s.from("profiles").select("display_name").maybeSingle(),
     fetchCalendar(),
+    fetchRepeats(),
   ]);
   fail(h.error);
   const notes: Notes = {};
@@ -170,6 +185,8 @@ export async function loadAll(): Promise<AppData> {
     autoStrikeReady: cal.autoStrikeReady,
     calendarGoals: cal.goals,
     calendarStrikes: cal.strikes,
+    repeatReady: rep.ready,
+    repeats: rep.repeats,
   };
 }
 
@@ -256,6 +273,18 @@ export async function updateGoal(id: string, patch: Partial<CalendarGoal>): Prom
 }
 export async function deleteGoal(id: string): Promise<void> {
   fail((await sb().from("calendar_goals").delete().eq("id", id)).error);
+}
+
+export async function addRepeat(r: Omit<Reminder, "id" | "done_count" | "last_done">): Promise<Reminder> {
+  const res = await sb().from("repeat_reminders").insert(r).select(REPEAT_COLS).single();
+  fail(res.error);
+  return res.data as Reminder;
+}
+export async function updateRepeat(id: string, patch: Partial<Reminder>): Promise<void> {
+  fail((await sb().from("repeat_reminders").update(patch).eq("id", id)).error);
+}
+export async function deleteRepeat(id: string): Promise<void> {
+  fail((await sb().from("repeat_reminders").delete().eq("id", id)).error);
 }
 
 /** Strike a day in one calendar goal on or off. */

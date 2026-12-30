@@ -6,6 +6,8 @@ import type { CalendarGoal } from "@/lib/habits";
 import { DragHandle, SortableList, type HandleProps } from "./Sortable";
 
 interface Props {
+  /** date -> label of a repeat reminder due that day; shown as a dot on the grid. */
+  reminderDates?: Record<string, string>;
   goals: CalendarGoal[];
   strikes: Record<string, Record<string, true>>;
   ready: boolean;
@@ -41,7 +43,7 @@ function toGrid(days: string[]): (string | null)[] {
   return cells;
 }
 
-export default function DayTracker({ goals, strikes, ready, autoStrikeReady, today, onAdd, onUpdate, onDelete, onReorder, onToggleStrike }: Props) {
+export default function DayTracker({ reminderDates = {}, goals, strikes, ready, autoStrikeReady, today, onAdd, onUpdate, onDelete, onReorder, onToggleStrike }: Props) {
   const [label, setLabel] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -84,6 +86,7 @@ export default function DayTracker({ goals, strikes, ready, autoStrikeReady, tod
           render={(goal, handle) => (
             <GoalCard
               goal={goal}
+              reminderDates={reminderDates}
               strikes={strikes[goal.id] ?? {}}
               today={today}
               autoStrikeReady={autoStrikeReady}
@@ -100,8 +103,9 @@ export default function DayTracker({ goals, strikes, ready, autoStrikeReady, tod
 }
 
 function GoalCard({
-  goal, strikes, today, autoStrikeReady, handle, onUpdate, onDelete, onToggleStrike,
+  goal, reminderDates, strikes, today, autoStrikeReady, handle, onUpdate, onDelete, onToggleStrike,
 }: {
+  reminderDates: Record<string, string>;
   goal: CalendarGoal;
   strikes: Record<string, true>;
   today: string;
@@ -190,10 +194,10 @@ function GoalCard({
                       key={k}
                       type="button"
                       disabled={auto}
-                      className={`dtcell${on ? " on" : ""}${isToday ? " now" : ""}${auto ? " auto" : ""}`}
+                      className={`dtcell${reminderDates[k] ? " rem" : ""}${on ? " on" : ""}${isToday ? " now" : ""}${auto ? " auto" : ""}`}
                       aria-pressed={on}
-                      aria-label={`${weekdayLabel(k)}, ${k}${on ? ", struck off" : ""}${isToday ? ", today" : ""}${auto ? ", managed automatically" : ""}`}
-                      title={auto ? "Struck off automatically" : weekdayShort(k)}
+                      aria-label={`${weekdayLabel(k)}, ${k}${on ? ", struck off" : ""}${isToday ? ", today" : ""}${auto ? ", managed automatically" : ""}${reminderDates[k] ? `, reminder: ${reminderDates[k]}` : ""}`}
+                      title={reminderDates[k] ? `Reminder: ${reminderDates[k]}` : auto ? "Struck off automatically" : weekdayShort(k)}
                       onClick={() => onToggleStrike(goal.id, k, !on)}
                     >
                       {Number(k.slice(8))}
