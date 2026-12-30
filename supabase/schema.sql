@@ -185,3 +185,17 @@ alter table public.repeat_reminders enable row level security;
 drop policy if exists "own repeat reminders" on public.repeat_reminders;
 create policy "own repeat reminders" on public.repeat_reminders for all
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- migration-015: auto-advance + WhatsApp. See supabase/migration-015-auto-whatsapp.sql for the functions and the cron job.
+alter table public.repeat_reminders add column if not exists auto_advance boolean not null default true;
+alter table public.repeat_reminders add column if not exists last_notified date;
+create table if not exists public.notify_settings (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  whatsapp_phone text,
+  whatsapp_apikey text,
+  whatsapp_on boolean not null default false
+);
+alter table public.notify_settings enable row level security;
+drop policy if exists "own notify settings" on public.notify_settings;
+create policy "own notify settings" on public.notify_settings for all
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));

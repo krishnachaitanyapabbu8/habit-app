@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { addDays, diff, longLabel, todayKey } from "@/lib/dates";
 import type { Settings } from "@/lib/habits";
+import type { WhatsApp } from "@/lib/data";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase";
 import { canNotify, enableNotifications, loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 
@@ -15,6 +16,10 @@ interface Props {
   syncReady: boolean;
   labelReady: boolean;
   freshReady: boolean;
+  autoReady: boolean;
+  whatsapp: WhatsApp | null;
+  onSaveWhatsApp: (w: WhatsApp) => void;
+  onTestWhatsApp: () => void;
   onResetAll: () => void;
   name: string | null;
   profileReady: boolean;
@@ -23,7 +28,7 @@ interface Props {
   onAddFitness: () => void;
 }
 
-export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, freshReady, onResetAll, name, profileReady, onUpdateName, syncReady, onGenerateToken, onAddFitness }: Props) {
+export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, freshReady, autoReady, whatsapp, onSaveWhatsApp, onTestWhatsApp, onResetAll, name, profileReady, onUpdateName, syncReady, onGenerateToken, onAddFitness }: Props) {
   const [start, setStart] = useState(settings.challenge_start);
   const [wedding, setWedding] = useState(settings.wedding_date);
   const [err, setErr] = useState<string | null>(null);
@@ -33,6 +38,12 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
   const [nm, setNm] = useState(name ?? "");
   const [identity, setIdentity] = useState(settings.identity);
   const [label, setLabel] = useState(settings.goal_label ?? "");
+  const [waPhone, setWaPhone] = useState(whatsapp?.phone ?? "");
+  const [waKey, setWaKey] = useState(whatsapp?.apikey ?? "");
+  const [waOn, setWaOn] = useState(whatsapp?.on ?? false);
+  const waDigits = waPhone.replace(/[^\d+]/g, "");
+  const waValid = /^\+?\d{8,15}$/.test(waDigits) && waKey.trim().length >= 3;
+  const waSaved = !!whatsapp && whatsapp.phone === waDigits && whatsapp.apikey === waKey.trim() && whatsapp.on === waOn;
   const [goals, setGoals] = useState<string[]>([0, 1, 2].map((i) => settings.goals[i] ?? ""));
 
   const [copied, setCopied] = useState<string | null>(null);
@@ -185,6 +196,30 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
         <button type="button" className="mini" onClick={() => notify("Daily Arc", "Reminders are working.")} disabled={!prefs.on}>Send a test reminder</button>
         {note && <p className="hint bad" role="alert">{note}</p>}
         <p className="hint">Reminders fire while the app is open in a browser tab or installed on your phone. They are stored on this device only.</p>
+      </div>
+
+      <h2>WhatsApp reminders</h2>
+      <div className="card form">
+        <p className="hint">
+          Get your repeat reminders (like the aligner change) as a WhatsApp message at 9:00 am India time, even when the
+          app is closed. It uses CallMeBot, a free personal-use service: follow its{" "}
+          <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener noreferrer">one-time setup</a>{" "}
+          on your phone to get an API key, then paste it here.
+        </p>
+        <label htmlFor="wap">WhatsApp number, with country code</label>
+        <input id="wap" type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" disabled={!autoReady} value={waPhone} onChange={(e) => setWaPhone(e.target.value)} />
+        <label htmlFor="wak">CallMeBot API key</label>
+        <input id="wak" type="password" autoComplete="off" placeholder="e.g. 1234567" disabled={!autoReady} value={waKey} onChange={(e) => setWaKey(e.target.value)} />
+        <label className="check">
+          <input type="checkbox" checked={waOn} disabled={!autoReady} onChange={(e) => setWaOn(e.target.checked)} />
+          Send me WhatsApp reminders
+        </label>
+        <button type="button" className="mini" disabled={!autoReady || !waValid || waSaved} onClick={() => onSaveWhatsApp({ phone: waDigits, apikey: waKey.trim(), on: waOn })}>
+          {waSaved ? "Saved" : "Save"}
+        </button>
+        <button type="button" className="mini" disabled={!autoReady || !waSaved || !whatsapp?.phone} onClick={onTestWhatsApp}>Send a test message</button>
+        {!autoReady && <p className="hint bad">To turn this on, run supabase/migration-015-auto-whatsapp.sql in Supabase, then reload.</p>}
+        <p className="hint">Privacy: your number, the key and the reminder names are sent to CallMeBot to deliver the message, and they are stored in your Supabase database, where the app owner can see them.</p>
       </div>
 
       <h2>Start over</h2>

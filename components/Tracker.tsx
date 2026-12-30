@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addDays, daysInRange, monthDay, todayKey } from "@/lib/dates";
-import { isDue, markDone, upcoming, type Reminder } from "@/lib/repeat";
-import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, addRepeat, updateRepeat, deleteRepeat, type AppData } from "@/lib/data";
+import { autoAdvance, isDue, markDone, upcoming, type Reminder } from "@/lib/repeat";
+import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, addRepeat, updateRepeat, deleteRepeat, saveWhatsApp, sendTestWhatsApp, type WhatsApp, type AppData } from "@/lib/data";
 import { HEALTH_METRICS, isDone, isSkip, streak, type CalendarGoal, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
@@ -148,7 +148,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
   };
 
   /* ---------- repeat reminders ---------- */
-  const onAddRepeat = (r: { label: string; next_date: string; every_days: number; total: number | null }) => {
+  const onAddRepeat = (r: { label: string; next_date: string; every_days: number; total: number | null; auto_advance: boolean }) => {
     run(async () => {
       const position = (dataRef.current?.repeats.reduce((m, x) => Math.max(m, x.position), -1) ?? -1) + 1;
       const created = await addRepeat({ ...r, position });
@@ -171,6 +171,29 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
     setToast(finished ? `${r.label || "Reminder"}: that was the last one. Well done!` : `${r.label || "Reminder"} done. Next: ${monthDay(p.next_date)}.`);
   };
   const onSnoozeRepeat = (r: Reminder) => onUpdateRepeat(r.id, { next_date: addDays(r.next_date < today ? today : r.next_date, 1) });
+
+  // Auto-advance: once a due date has passed, count it as done and schedule the next one. The database job does the
+  // same each morning; both compute the same values from the same starting point, so they never disagree.
+  useEffect(() => {
+    if (!data?.repeatReady) return;
+    for (const r of data.repeats) {
+      const p = autoAdvance(r, today);
+      if (!p) continue;
+      patch((d) => ({ ...d, repeats: d.repeats.map((x) => (x.id === r.id ? { ...x, ...p } : x)) }));
+      run(() => updateRepeat(r.id, p));
+    }
+  }, [data?.repeats, data?.repeatReady, today]);
+
+  const onSaveWhatsApp = (w: WhatsApp) => {
+    patch((d) => ({ ...d, whatsapp: w }));
+    run(() => saveWhatsApp(w));
+  };
+  const onTestWhatsApp = () => {
+    run(async () => {
+      await sendTestWhatsApp();
+      setToast("Test sent. It can take a minute to arrive on WhatsApp.");
+    });
+  };
 
   // A browser notification once a day per due reminder, while the app is open.
   useEffect(() => {
@@ -387,8 +410,8 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
-          {tab === "calendar" && <><RepeatReminders reminders={data.repeats} ready={data.repeatReady} today={today} onAdd={onAddRepeat} onUpdate={onUpdateRepeat} onDelete={onDeleteRepeat} onDone={onDoneRepeat} onSnooze={onSnoozeRepeat} /><DayTracker reminderDates={reminderDates} goals={data.calendarGoals} strikes={data.calendarStrikes} ready={data.calendarReady} autoStrikeReady={data.autoStrikeReady} today={today} onAdd={onAddGoal} onUpdate={onUpdateGoal} onDelete={onDeleteGoal} onReorder={onReorderGoals} onToggleStrike={onToggleStrike} /></>}
-          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} onResetAll={onResetAll} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
+          {tab === "calendar" && <><RepeatReminders autoReady={data.autoReady} reminders={data.repeats} ready={data.repeatReady} today={today} onAdd={onAddRepeat} onUpdate={onUpdateRepeat} onDelete={onDeleteRepeat} onDone={onDoneRepeat} onSnooze={onSnoozeRepeat} /><DayTracker reminderDates={reminderDates} goals={data.calendarGoals} strikes={data.calendarStrikes} ready={data.calendarReady} autoStrikeReady={data.autoStrikeReady} today={today} onAdd={onAddGoal} onUpdate={onUpdateGoal} onDelete={onDeleteGoal} onReorder={onReorderGoals} onToggleStrike={onToggleStrike} /></>}
+          {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} onResetAll={onResetAll} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} whatsapp={data.whatsapp} autoReady={data.autoReady} onSaveWhatsApp={onSaveWhatsApp} onTestWhatsApp={onTestWhatsApp} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}
           {tab === "tasks" && (
             <TasksView tasks={data.tasks} today={today} onAdd={onAddTask} onToggle={onToggleTask} onUpdate={onUpdateTask} onDelete={onDeleteTask} onReorder={onReorderTasks} taskPriorityReady={data.taskPriorityReady} />
           )}

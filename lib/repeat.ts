@@ -11,6 +11,8 @@ export interface Reminder {
   total: number | null;
   done_count: number;
   last_done: string | null;
+  /** When true, each due date that passes counts as done and the next one is scheduled automatically. */
+  auto_advance: boolean;
   position: number;
 }
 
@@ -41,4 +43,19 @@ export function whenText(r: Reminder, today: string): string {
   if (d === 1) return "Tomorrow";
   if (d > 1) return `In ${d} days`;
   return `${-d} day${d === -1 ? "" : "s"} overdue`;
+}
+
+/**
+ * For an auto-advance reminder whose due date has gone by: count each passed due date as done and move
+ * to the next one. Returns null when nothing needs to change. Mirrors run_repeat_reminders() in the database.
+ */
+export function autoAdvance(r: Reminder, today: string): Pick<Reminder, "done_count" | "last_done" | "next_date"> | null {
+  if (!r.auto_advance || isFinished(r) || r.next_date >= today) return null;
+  let steps = Math.floor(diff(r.next_date, addDays(today, -1)) / r.every_days) + 1;
+  if (r.total !== null) steps = Math.min(steps, r.total - r.done_count);
+  return {
+    done_count: r.done_count + steps,
+    last_done: addDays(r.next_date, (steps - 1) * r.every_days),
+    next_date: addDays(r.next_date, steps * r.every_days),
+  };
 }

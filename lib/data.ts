@@ -43,7 +43,13 @@ export interface AppData {
   repeatReady: boolean;
   /** Repeating reminders such as "change aligner every 15 days". */
   repeats: Reminder[];
+  /** False until supabase/migration-015-auto-whatsapp.sql has been run. */
+  autoReady: boolean;
+  /** WhatsApp reminder settings; null until saved. */
+  whatsapp: WhatsApp | null;
 }
+
+export interface WhatsApp { phone: string; apikey: string; on: boolean }
 
 const DEFAULT_DATES = { challenge_start: "2026-12-14", wedding_date: "2027-02-24" };
 const DEFAULT_SETTINGS: Settings = { ...DEFAULT_DATES, vision: "", identity: "", goals: [], sync_token: null, goal_label: null, streak_from: null };
@@ -84,11 +90,26 @@ async function fetchCalendar(): Promise<{ goals: CalendarGoal[]; strikes: Record
 
 const REPEAT_COLS = "id, label, next_date, every_days, total, done_count, last_done, position";
 
-/** Repeat reminders; not ready until migration 014 has been run. */
-async function fetchRepeats(): Promise<{ repeats: Reminder[]; ready: boolean }> {
-  const r = await sb().from("repeat_reminders").select(REPEAT_COLS).order("position");
-  if (r.error) return { repeats: [], ready: false };
-  return { repeats: (r.data ?? []) as Reminder[], ready: true };
+/** Repeat reminders and WhatsApp settings; not ready until migration 014 (and 015 for the extras) has been run. */
+async function fetchRepeats(): Promise<{ repeats: Reminder[]; ready: boolean; autoReady: boolean; whatsapp: WhatsApp | null }> {
+  let autoReady = true;
+  let rows: Record<string, unknown>[];
+  const full = await sb().from("repeat_reminders").select(`${REPEAT_COLS}, auto_advance`).order("position");
+  if (!full.error) {
+    rows = full.data ?? [];
+  } else {
+    autoReady = false; // migration 015 not run: fall back to the plain columns
+    const plain = await sb().from("repeat_reminders").select(REPEAT_COLS).order("position");
+    if (plain.error) return { repeats: [], ready: false, autoReady: false, whatsapp: null };
+    rows = plain.data ?? [];
+  }
+  const repeats = rows.map((x) => ({ ...x, auto_advance: autoReady && !!x.auto_advance })) as unknown as Reminder[];
+  let whatsapp: WhatsApp | null = null;
+  if (autoReady) {
+    const n = await sb().from("notify_settings").select("whatsapp_phone, whatsapp_apikey, whatsapp_on").maybeSingle();
+    if (!n.error && n.data) whatsapp = { phone: n.data.whatsapp_phone ?? "", apikey: n.data.whatsapp_apikey ?? "", on: !!n.data.whatsapp_on };
+  }
+  return { repeats, ready: true, autoReady, whatsapp };
 }
 
 async function fetchLogs(): Promise<Logs> {
@@ -138,7 +159,7 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {}, repeatReady: true, repeats: [],
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {}, repeatReady: true, repeats: [], autoReady: true, whatsapp: null,
     };
   }
   const [h, tRes, logs, nt, pr, cal, rep] = await Promise.all([
@@ -187,6 +208,8 @@ export async function loadAll(): Promise<AppData> {
     calendarStrikes: cal.strikes,
     repeatReady: rep.ready,
     repeats: rep.repeats,
+    autoReady: rep.autoReady,
+    whatsapp: rep.whatsapp,
   };
 }
 
@@ -276,9 +299,27 @@ export async function deleteGoal(id: string): Promise<void> {
 }
 
 export async function addRepeat(r: Omit<Reminder, "id" | "done_count" | "last_done">): Promise<Reminder> {
-  const res = await sb().from("repeat_reminders").insert(r).select(REPEAT_COLS).single();
-  fail(res.error);
+  const res = await sb().from("repeat_reminders").insert(r).select(`${REPEAT_COLS}, auto_advance`).single();
+  if (res.error) {
+    const { auto_advance: _drop, ...plain } = r; // migration 015 not run yet
+    void _drop;
+    const retry = await sb().from("repeat_reminders").insert(plain).select(REPEAT_COLS).single();
+    fail(retry.error);
+    return { ...(retry.data as object), auto_advance: false } as Reminder;
+  }
   return res.data as Reminder;
+}
+
+export async function saveWhatsApp(w: WhatsApp): Promise<void> {
+  const { data } = await sb().auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new Error("Not signed in");
+  fail((await sb().from("notify_settings").upsert({ user_id: uid, whatsapp_phone: w.phone.trim(), whatsapp_apikey: w.apikey.trim(), whatsapp_on: w.on }, { onConflict: "user_id" })).error);
+}
+
+/** Asks the database to send one test WhatsApp to the saved number. */
+export async function sendTestWhatsApp(): Promise<void> {
+  fail((await sb().rpc("send_test_whatsapp")).error);
 }
 export async function updateRepeat(id: string, patch: Partial<Reminder>): Promise<void> {
   fail((await sb().from("repeat_reminders").update(patch).eq("id", id)).error);

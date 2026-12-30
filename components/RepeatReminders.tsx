@@ -4,11 +4,12 @@ import { useState } from "react";
 import { monthDay, weekdayShort } from "@/lib/dates";
 import { daysUntil, isDue, isFinished, upcoming, whenText, type Reminder } from "@/lib/repeat";
 
-interface NewReminder { label: string; next_date: string; every_days: number; total: number | null; position: number }
+interface NewReminder { label: string; next_date: string; every_days: number; total: number | null; auto_advance: boolean; position: number }
 
 interface Props {
   reminders: Reminder[];
   ready: boolean;
+  autoReady: boolean;
   today: string;
   onAdd: (r: Omit<NewReminder, "position">) => void;
   onUpdate: (id: string, p: Partial<Reminder>) => void;
@@ -40,11 +41,12 @@ export function RepeatBanner({ reminders, today, onDone, onSnooze }: { reminders
   );
 }
 
-export default function RepeatReminders({ reminders, ready, today, onAdd, onUpdate, onDelete, onDone, onSnooze }: Props) {
+export default function RepeatReminders({ reminders, ready, autoReady, today, onAdd, onUpdate, onDelete, onDone, onSnooze }: Props) {
   const [label, setLabel] = useState("");
   const [next, setNext] = useState(today);
   const [every, setEvery] = useState("15");
   const [total, setTotal] = useState("");
+  const [auto, setAuto] = useState(true);
 
   if (!ready) {
     return (
@@ -62,7 +64,7 @@ export default function RepeatReminders({ reminders, ready, today, onAdd, onUpda
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!valid) return;
-    onAdd({ label: label.trim() || "Reminder", next_date: next, every_days: everyN, total: totalN });
+    onAdd({ label: label.trim() || "Reminder", next_date: next, every_days: everyN, total: totalN, auto_advance: autoReady && auto });
     setLabel("");
     setNext(today);
     setTotal("");
@@ -84,20 +86,25 @@ export default function RepeatReminders({ reminders, ready, today, onAdd, onUpda
           <input type="number" inputMode="numeric" min={1} placeholder="never" aria-label="Total number of times, optional" value={total} onChange={(e) => setTotal(e.target.value)} />
           <span>times</span>
         </label>
+        <label className="dtauto">
+          <input type="checkbox" checked={autoReady && auto} disabled={!autoReady} onChange={(e) => setAuto(e.target.checked)} />
+          <span>Move to the next date automatically (no need to tap Done)</span>
+        </label>
         <button className="primary" disabled={!valid}>Add reminder</button>
       </form>
-      <p className="hint">Pick the next date it is due, and how often. For aligners: the day you change to the next set, every 15 days. Tapping <b>Done today</b> counts the next 15 days from that day.</p>
+      {!autoReady && <p className="hint bad">For automatic moving and WhatsApp messages, run supabase/migration-015-auto-whatsapp.sql in Supabase, then reload.</p>}
+      <p className="hint">Pick the next date it is due, and how often. For aligners: the day you change to the next set, every 15 days. With automatic moving on, each due date that passes is counted as done and the next one is scheduled for you. Tap <b>Done today</b> only if you changed it on a different day and want the next 15 days counted from then.</p>
 
       {reminders.length === 0 ? (
         <p className="hint">No reminders yet.</p>
       ) : (
-        reminders.map((r) => <ReminderCard key={r.id} r={r} today={today} onUpdate={onUpdate} onDelete={onDelete} onDone={onDone} onSnooze={onSnooze} />)
+        reminders.map((r) => <ReminderCard key={r.id} r={r} autoReady={autoReady} today={today} onUpdate={onUpdate} onDelete={onDelete} onDone={onDone} onSnooze={onSnooze} />)
       )}
     </section>
   );
 }
 
-function ReminderCard({ r, today, onUpdate, onDelete, onDone, onSnooze }: { r: Reminder; today: string; onUpdate: Props["onUpdate"]; onDelete: Props["onDelete"]; onDone: Props["onDone"]; onSnooze: Props["onSnooze"] }) {
+function ReminderCard({ r, autoReady, today, onUpdate, onDelete, onDone, onSnooze }: { r: Reminder; autoReady: boolean; today: string; onUpdate: Props["onUpdate"]; onDelete: Props["onDelete"]; onDone: Props["onDone"]; onSnooze: Props["onSnooze"] }) {
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(r.label);
   const [next, setNext] = useState(r.next_date);
@@ -127,7 +134,7 @@ function ReminderCard({ r, today, onUpdate, onDelete, onDone, onSnooze }: { r: R
       <div className="rpthead">
         <div>
           <b>{r.label || "Reminder"}</b>
-          <span>Every {r.every_days} day{r.every_days === 1 ? "" : "s"}{finished ? "" : ` · ${r.total ? `change ${step}` : `time ${step}`}`}</span>
+          <span>Every {r.every_days} day{r.every_days === 1 ? "" : "s"}{finished ? "" : ` · ${r.total ? `change ${step}` : `time ${step}`}`}{r.auto_advance ? " · auto" : ""}</span>
         </div>
         <span className={`rptwhen ${state}`}>{whenText(r, today)}</span>
       </div>
@@ -143,7 +150,7 @@ function ReminderCard({ r, today, onUpdate, onDelete, onDone, onSnooze }: { r: R
       {r.last_done && <p className="hint">Last done {when(r.last_done)}</p>}
 
       <div className="rptact">
-        {!finished && <button type="button" className="primary" onClick={() => onDone(r)}>{d <= 0 ? "Done today" : "Done early, today"}</button>}
+        {!finished && <button type="button" className="primary" onClick={() => onDone(r)}>{r.auto_advance ? "Changed today (restart count)" : d <= 0 ? "Done today" : "Done early, today"}</button>}
         {!finished && <button type="button" className="mini" onClick={() => onSnooze(r)}>Push a day</button>}
         <button type="button" className="link" onClick={() => setEditing((v) => !v)}>{editing ? "Close" : "Edit"}</button>
         <button type="button" className="x" aria-label={`Delete ${r.label || "reminder"}`} onClick={() => onDelete(r)}>✕</button>
@@ -161,6 +168,12 @@ function ReminderCard({ r, today, onUpdate, onDelete, onDone, onSnooze }: { r: R
             <input type="number" min={1} placeholder="never" aria-label="Total times" value={total} onChange={(e) => setTotal(e.target.value)} onBlur={save} />
             <span>times</span>
           </label>
+          {autoReady && (
+            <label className="dtauto">
+              <input type="checkbox" checked={r.auto_advance} onChange={(e) => onUpdate(r.id, { auto_advance: e.target.checked })} />
+              <span>Move to the next date automatically</span>
+            </label>
+          )}
         </form>
       )}
     </div>
