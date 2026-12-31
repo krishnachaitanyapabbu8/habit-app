@@ -408,47 +408,7 @@ details.vision>.goals{padding-left:20px}
 .rptdue .primary{padding:8px 14px}
 .dtcell.rem::before{content:"";position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--warn)}
 
-/* ---------- yearly goals ---------- */
+/* ---------- goals ---------- */
 .glcard{display:flex;flex-direction:column;gap:10px;border-left:5px solid var(--accent)}
-.glcard.gldone{border-left-color:var(--good);opacity:.85}
 .glhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.glhead b{font-family:var(--display);font-size:1.1rem;display:block}
-.glhead span{font-size:.8rem;color:var(--muted)}
-.glmine{display:flex;flex-direction:column;gap:4px;border-top:1px dashed var(--line);padding-top:8px}
-.glvotes{margin:0 0 4px;font-size:.88rem}
-.glvotes b{font-family:var(--mono);color:var(--accent)}
-.glhab{display:flex;justify-content:space-between;gap:8px;font-size:.9rem}
-.glwhen{margin-left:auto}
-.glwhen input{font-size:.85rem}
-.glplan{display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line);padding-top:10px}
-.glplan h4{margin:8px 0 0;font-size:.95rem}
-.glplan h4 span{font-weight:400;font-size:.78rem;color:var(--muted);margin-left:6px}
-.glid{margin:0;font-size:.92rem}
-.glmath{margin:0;font-size:.88rem;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))}
-.glidea{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
-.glidea.taken{opacity:.65}
-.glidea label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
-.glidea input[type=checkbox]{margin-top:4px;width:18px;height:18px;flex:none}
-.glidea em{font-style:normal;font-size:.7rem;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:4px;background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent);white-space:nowrap}
-.glidea .hint{margin-left:28px}
-.glidea .cuein{margin-left:28px;width:calc(100% - 28px)}
-.gllaws{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.88rem}
-.glplan details summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:6px 0}
-.gltoday{display:flex;flex-direction:column;gap:8px}
-.glthead{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.gltrow{display:flex;gap:12px;align-items:center}
-.gltrow>div{display:flex;flex-direction:column;min-width:0}
-.gltrow span{font-size:.8rem;color:var(--muted)}
-.gltrow .glfor{font-size:.72rem}
-.gltrow.done b{text-decoration:line-through;opacity:.6}
-.gltick{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:transparent;color:#fff;font-weight:700;display:grid;place-items:center;padding:0}
-.gltrow.done .gltick{background:var(--good);border-color:var(--good)}
-.gltick.static{opacity:.8}
-.glai{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
-.glaitag{margin:0;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
-.glsum{margin:0;font-size:.92rem;line-height:1.5}
-.glaicta{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
-.glaibox{display:flex;flex-direction:column;gap:8px}
-.glaibox label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:600}
-.glaibox textarea{font:inherit;font-weight:400;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;resize:vertical}
-.glwhy{font-style:italic}
+.glhead b{font-family:var(--display);font-size:1.05rem;font-weight:600;overflow-wrap:anywhere}

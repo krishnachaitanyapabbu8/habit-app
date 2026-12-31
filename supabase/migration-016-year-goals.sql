@@ -1,6 +1,6 @@
 -- Run once in Supabase: SQL Editor > New query > paste > Run.
--- Yearly goals with an Atomic Habits plan. Habits you add from a plan are linked back to their goal,
--- and a growing goal can stop at a ceiling (e.g. start at 2 minutes, grow until it reaches 20).
+-- Goals you write down. (The extra habit columns below are optional and unused by the Goals tab;
+-- grow_to lets a growing habit goal stop at a ceiling.)
 create table if not exists public.year_goals (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users on delete cascade,

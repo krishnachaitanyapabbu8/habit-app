@@ -23,24 +23,16 @@ export interface Habit {
   grow_from?: string | null;
   /** Ceiling for a growing goal: it stops rising once it reaches this. Null means it keeps growing. */
   grow_to?: number | null;
-  /** The yearly goal this habit was added for (see YearGoal). */
-  goal_id?: string | null;
   position: number;
 }
 
-/** A yearly goal; the Atomic Habits plan for it is generated from the title (see lib/atomic.ts). */
+/** A goal you have written down. */
 export interface YearGoal {
   id: string;
   title: string;
-  /** When you want to have achieved it (YYYY-MM-DD). */
   target_date: string | null;
-  /** Plan type chosen automatically from the title; the user can switch it. */
   category: string | null;
   done: boolean;
-  /** Plan written by the AI (stored as JSON, always read through sanitizeAiPlan); null means use the quick plan. */
-  ai_plan?: unknown;
-  /** What the person told the AI about their starting point, kept so a rewrite starts from it. */
-  ai_notes?: string | null;
   position: number;
 }
 
