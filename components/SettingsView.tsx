@@ -20,7 +20,7 @@ interface Props {
   whatsapp: WhatsApp | null;
   onSaveWhatsApp: (w: WhatsApp) => void;
   onTestWhatsApp: () => void;
-  onResetAll: () => void;
+  onResetAll: (start: string) => void;
   name: string | null;
   profileReady: boolean;
   onUpdateName: (name: string) => void;
@@ -30,6 +30,7 @@ interface Props {
 
 export default function SettingsView({ settings, onUpdate, onExport, onPrefs, extrasReady, labelReady, freshReady, autoReady, whatsapp, onSaveWhatsApp, onTestWhatsApp, onResetAll, name, profileReady, onUpdateName, syncReady, onGenerateToken, onAddFitness }: Props) {
   const [start, setStart] = useState(settings.challenge_start);
+  const [resetStart, setResetStart] = useState(addDays(todayKey(), 1)); // the day after today by default
   const [wedding, setWedding] = useState(settings.wedding_date);
   const [err, setErr] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<ReminderPrefs>({ on: false, time: "20:00", lastSent: "" });
@@ -226,20 +227,24 @@ export default function SettingsView({ settings, onUpdate, onExport, onPrefs, ex
       <div className="card form">
         <p className="hint">
           Wipes all your ticks, numbers, rest days, moods and notes, then restarts the challenge, scores, streaks and
-          growing goals from today ({longLabel(todayKey())}). Your habits, tasks, goal date and vision stay. This cannot be undone,
-          so download your history first.
+          growing goals from the date below. Nothing before that date counts. Your habits, tasks, goals, goal date and
+          vision stay. This cannot be undone, so download your history first.
         </p>
+        <label htmlFor="rs">Start date</label>
+        <input id="rs" type="date" min={todayKey()} value={resetStart} onChange={(e) => setResetStart(e.target.value)} />
         <button type="button" className="mini" onClick={onExport}>Download history (CSV) first</button>
         <button
           type="button"
           className="mini danger"
+          disabled={!resetStart || resetStart < todayKey()}
           onClick={() => {
-            if (!window.confirm("Delete ALL logged history and start everything fresh from today? This cannot be undone.")) return;
+            const label = resetStart === todayKey() ? "today" : longLabel(resetStart);
+            if (!window.confirm(`Delete ALL logged history and start everything fresh from ${label}? This cannot be undone.`)) return;
             if (window.prompt("Type RESET to confirm") !== "RESET") return;
-            onResetAll();
+            onResetAll(resetStart);
           }}
         >
-          Reset everything, start today
+          {resetStart && resetStart > todayKey() ? `Reset everything, start ${longLabel(resetStart)}` : "Reset everything, start today"}
         </button>
       </div>
 

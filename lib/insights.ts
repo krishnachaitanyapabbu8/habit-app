@@ -7,8 +7,8 @@ const rate = (done: number, possible: number): Rate => ({ done, possible, pct: p
 
 /** Inclusive list of day keys from `from` to `to`. */
 export function daysBetween(from: string, to: string): string[] {
-  const n = Math.max(0, diff(from, to));
-  return Array.from({ length: n + 1 }, (_, i) => addDays(from, i));
+  const n = diff(from, to);
+  return n < 0 ? [] : Array.from({ length: n + 1 }, (_, i) => addDays(from, i));
 }
 
 /** Completion across habits and days. Skipped days are left out of the denominator. */

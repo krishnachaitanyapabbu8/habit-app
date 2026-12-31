@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addDays, daysInRange, monthDay, todayKey } from "@/lib/dates";
+import { addDays, daysInRange, longLabel, monthDay, todayKey } from "@/lib/dates";
 import { autoAdvance, isDue, markDone, upcoming, type Reminder } from "@/lib/repeat";
 import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, addRepeat, updateRepeat, deleteRepeat, addYearGoal, updateYearGoal, deleteYearGoal, addGoalItem, updateGoalItem, deleteGoalItem, saveWhatsApp, sendTestWhatsApp, type WhatsApp, type AppData } from "@/lib/data";
 import { HEALTH_METRICS, isDone, isSkip, streak, type CalendarGoal, type Habit, type LogValue, type Settings, type Task, type YearGoal, type GoalItem } from "@/lib/habits";
@@ -297,12 +297,12 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
     }
   }, [data, today]);
 
-  const onResetAll = () => {
+  const onResetAll = (start: string) => {
     run(async () => {
-      await resetProgress(today);
+      await resetProgress(start, today);
       await reload();
       setSel(today);
-      setToast("Fresh start: everything begins today.");
+      setToast(start > today ? `Reset. Everything starts on ${longLabel(start)}.` : "Fresh start: everything begins today.");
     });
   };
 

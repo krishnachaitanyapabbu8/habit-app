@@ -21,7 +21,7 @@ interface Props {
 export default function InsightsView({ habits, logs, notes, settings, today }: Props) {
   const [range, setRange] = useState<Range>("30");
 
-  const first = settings.challenge_start <= today ? settings.challenge_start : today;
+  const first = settings.challenge_start; // when this is still ahead, there is nothing to score yet
   const from = range === "all" ? first : addDays(today, -(Number(range) - 1));
   const days = daysBetween(from < first ? first : from, today);
   const total = overall(habits, logs, days);
