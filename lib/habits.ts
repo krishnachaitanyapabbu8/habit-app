@@ -21,6 +21,22 @@ export interface Habit {
   grow_pct?: number | null;
   /** Day the goal equals `target`; it grows from here. */
   grow_from?: string | null;
+  /** Ceiling for a growing goal: it stops rising once it reaches this. Null means it keeps growing. */
+  grow_to?: number | null;
+  /** The yearly goal this habit was added for (see YearGoal). */
+  goal_id?: string | null;
+  position: number;
+}
+
+/** A yearly goal; the Atomic Habits plan for it is generated from the title (see lib/atomic.ts). */
+export interface YearGoal {
+  id: string;
+  title: string;
+  /** When you want to have achieved it (YYYY-MM-DD). */
+  target_date: string | null;
+  /** Plan type chosen automatically from the title; the user can switch it. */
+  category: string | null;
+  done: boolean;
   position: number;
 }
 
@@ -135,7 +151,8 @@ export function sessionCount(v: LogValue | undefined): number {
 export function targetOn(h: Habit, date?: string): number {
   const base = h.target ?? 0;
   if (!base || !h.grow_pct || !h.grow_from || !date || date <= h.grow_from) return base;
-  return Math.round(base * Math.pow(1 + h.grow_pct / 100, diff(h.grow_from, date)) * 100) / 100;
+  const grown = Math.round(base * Math.pow(1 + h.grow_pct / 100, diff(h.grow_from, date)) * 100) / 100;
+  return h.grow_to && h.grow_to > base ? Math.min(grown, h.grow_to) : grown;
 }
 
 /** Human wording for an amount: minutes become "5 min 3 sec", everything else keeps its unit. */

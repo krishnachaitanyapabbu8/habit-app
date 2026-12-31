@@ -1,7 +1,7 @@
 import { sb } from "./supabase";
 import { dateKey } from "./dates";
 import type { Reminder } from "./repeat";
-import { STARTER_HABITS, type CalendarGoal, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task } from "./habits";
+import { STARTER_HABITS, type CalendarGoal, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task, type YearGoal } from "./habits";
 
 export interface AppData {
   habits: Habit[];
@@ -47,6 +47,10 @@ export interface AppData {
   autoReady: boolean;
   /** WhatsApp reminder settings; null until saved. */
   whatsapp: WhatsApp | null;
+  /** False until supabase/migration-016-year-goals.sql has been run. */
+  goalsReady: boolean;
+  /** Yearly goals, each with an Atomic Habits plan generated from its title. */
+  yearGoals: YearGoal[];
 }
 
 export interface WhatsApp { phone: string; apikey: string; on: boolean }
@@ -112,6 +116,13 @@ async function fetchRepeats(): Promise<{ repeats: Reminder[]; ready: boolean; au
   return { repeats, ready: true, autoReady, whatsapp };
 }
 
+/** Yearly goals; not ready until migration 016 has been run. */
+async function fetchYearGoals(): Promise<{ goals: YearGoal[]; ready: boolean }> {
+  const r = await sb().from("year_goals").select("id, title, target_date, category, done, position").order("position");
+  if (r.error) return { goals: [], ready: false };
+  return { goals: (r.data ?? []) as YearGoal[], ready: true };
+}
+
 async function fetchLogs(): Promise<Logs> {
   const logs: Logs = {};
   const page = 1000;
@@ -159,10 +170,10 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {}, repeatReady: true, repeats: [], autoReady: true, whatsapp: null,
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {}, repeatReady: true, repeats: [], autoReady: true, whatsapp: null, goalsReady: true, yearGoals: [],
     };
   }
-  const [h, tRes, logs, nt, pr, cal, rep] = await Promise.all([
+  const [h, tRes, logs, nt, pr, cal, rep, yg] = await Promise.all([
     s.from("habits").select("*").order("position"),
     fetchTasks(),
     fetchLogs(),
@@ -170,13 +181,14 @@ export async function loadAll(): Promise<AppData> {
     s.from("profiles").select("display_name").maybeSingle(),
     fetchCalendar(),
     fetchRepeats(),
+    fetchYearGoals(),
   ]);
   fail(h.error);
   const notes: Notes = {};
   for (const r of nt.error ? [] : nt.data ?? []) notes[r.log_date] = { note: r.note ?? "", mood: r.mood ?? null };
   return {
     habits: (h.data ?? []).map((r) => ({
-      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null, health_key: r.health_key ?? null, created: r.created_at ? dateKey(r.created_at) : undefined, goal_dir: r.goal_dir ?? null, grow_pct: r.grow_pct != null ? Number(r.grow_pct) : null, grow_from: r.grow_from ?? null,
+      id: r.id, name: r.name, type: r.type, levels: r.levels, unit: r.unit, target: r.target, position: r.position, cue: r.cue ?? null, health_key: r.health_key ?? null, created: r.created_at ? dateKey(r.created_at) : undefined, goal_dir: r.goal_dir ?? null, grow_pct: r.grow_pct != null ? Number(r.grow_pct) : null, grow_from: r.grow_from ?? null, grow_to: r.grow_to != null ? Number(r.grow_to) : null, goal_id: r.goal_id ?? null,
     })) as Habit[],
     tasks: tRes.tasks,
     logs,
@@ -210,6 +222,8 @@ export async function loadAll(): Promise<AppData> {
     repeats: rep.repeats,
     autoReady: rep.autoReady,
     whatsapp: rep.whatsapp,
+    goalsReady: yg.ready,
+    yearGoals: yg.goals,
   };
 }
 
@@ -256,6 +270,19 @@ export async function updateHabit(id: string, patch: Partial<Habit>): Promise<vo
 }
 export async function deleteHabit(id: string): Promise<void> {
   fail((await sb().from("habits").delete().eq("id", id)).error);
+}
+
+export async function addYearGoal(g: { title: string; target_date: string | null; category: string; position: number }): Promise<YearGoal> {
+  const { data, error } = await sb().from("year_goals").insert(g).select("id, title, target_date, category, done, position").single();
+  fail(error);
+  return data as YearGoal;
+}
+export async function updateYearGoal(id: string, patch: Partial<YearGoal>): Promise<void> {
+  fail((await sb().from("year_goals").update(patch).eq("id", id)).error);
+}
+/** Habits added for the goal stay (their link is cleared by the database). */
+export async function deleteYearGoal(id: string): Promise<void> {
+  fail((await sb().from("year_goals").delete().eq("id", id)).error);
 }
 
 export async function addTask(t: { title: string; due_date: string | null; position: number }): Promise<Task> {

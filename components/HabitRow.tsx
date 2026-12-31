@@ -122,7 +122,7 @@ export default function HabitRow({ habit: h, date, value, streakDays, bestDays, 
       <button type="button" role="checkbox" aria-checked={done} aria-label={`Toggle ${h.name}`} className="dot" onClick={() => onChange((value !== undefined) ? null : (target > 0 ? target : 1))}>✓</button>
       <span>
         <span className="name">{h.name}</span>{h.cue ? <span className="cue">↳ {h.cue}</span> : null}
-        <span className="sub">{skipped ? "Rest day · streak kept" : target ? (h.grow_pct && !down ? `${date === todayKey() ? "Today" : "Goal"}: ${formatAmount(target, h.unit)} · next day ${formatAmount(targetOn(h, addDays(date, 1)), h.unit)} · +${h.grow_pct}% a day` : `${down ? "Target" : "Goal"} ${formatAmount(target, h.unit)}${gap}`) : "Log daily"}{streakText}</span>
+        <span className="sub">{skipped ? "Rest day · streak kept" : target ? (h.grow_pct && !down ? `${date === todayKey() ? "Today" : "Goal"}: ${formatAmount(target, h.unit)} · ${targetOn(h, addDays(date, 1)) > target ? `next day ${formatAmount(targetOn(h, addDays(date, 1)), h.unit)} · +${h.grow_pct}% a day` : "full amount reached"}` : `${down ? "Target" : "Goal"} ${formatAmount(target, h.unit)}${gap}`) : "Log daily"}{streakText}</span>
         <span className="bar"><i style={{ width: `${pct}%` }} /></span>
       </span>
       <span className="ctl">

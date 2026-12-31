@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addDays, daysInRange, monthDay, todayKey } from "@/lib/dates";
 import { autoAdvance, isDue, markDone, upcoming, type Reminder } from "@/lib/repeat";
-import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, addRepeat, updateRepeat, deleteRepeat, saveWhatsApp, sendTestWhatsApp, type WhatsApp, type AppData } from "@/lib/data";
-import { HEALTH_METRICS, isDone, isSkip, streak, type CalendarGoal, type Habit, type LogValue, type Settings, type Task } from "@/lib/habits";
+import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, addRepeat, updateRepeat, deleteRepeat, addYearGoal, updateYearGoal, deleteYearGoal, saveWhatsApp, sendTestWhatsApp, type WhatsApp, type AppData } from "@/lib/data";
+import { HEALTH_METRICS, isDone, isSkip, streak, type CalendarGoal, type Habit, type LogValue, type Settings, type Task, type YearGoal } from "@/lib/habits";
+import type { Category, toNewHabit } from "@/lib/atomic";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
 import EditHabits from "./EditHabits";
 import TasksView from "./TasksView";
+import GoalsView from "./GoalsView";
 import InsightsView from "./InsightsView";
 import SettingsView from "./SettingsView";
 import VisionCard from "./VisionCard";
@@ -21,15 +23,16 @@ import Logo from "./Logo";
 import Onboarding from "./Onboarding";
 
 const MILESTONES = [3, 7, 14, 21, 30, 45, 60, 75, 100];
-const TABS: { id: "habits" | "insights" | "tasks" | "calendar" | "settings"; label: string; icon: IconName }[] = [
+const TABS: { id: "habits" | "goals" | "insights" | "tasks" | "calendar" | "settings"; label: string; icon: IconName }[] = [
   { id: "habits", label: "Habits", icon: "habits" },
+  { id: "goals", label: "Goals", icon: "goals" },
   { id: "insights", label: "Insights", icon: "insights" },
   { id: "tasks", label: "Tasks", icon: "tasks" },
   { id: "calendar", label: "Calendar", icon: "calendar" },
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 
-type Tab = "habits" | "insights" | "tasks" | "calendar" | "settings";
+type Tab = "habits" | "goals" | "insights" | "tasks" | "calendar" | "settings";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 
@@ -145,6 +148,43 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
     const withPos = next.map((g, i) => ({ ...g, position: i }));
     patch((d) => ({ ...d, calendarGoals: withPos }));
     run(() => savePositions("calendar_goals", withPos));
+  };
+
+  /* ---------- yearly goals ---------- */
+  const onAddYearGoal = (g: { title: string; target_date: string | null; category: Category }) => {
+    run(async () => {
+      const position = (dataRef.current?.yearGoals.reduce((m, x) => Math.max(m, x.position), -1) ?? -1) + 1;
+      const created = await addYearGoal({ ...g, position });
+      patch((d) => ({ ...d, yearGoals: [...d.yearGoals, created] }));
+    });
+  };
+  const onUpdateYearGoal = (id: string, p: Partial<YearGoal>) => {
+    patch((d) => ({ ...d, yearGoals: d.yearGoals.map((g) => (g.id === id ? { ...g, ...p } : g)) }));
+    run(() => updateYearGoal(id, p));
+  };
+  const onDeleteYearGoal = (g: YearGoal) => {
+    if (!window.confirm(`Delete the goal "${g.title}"? The habits and tasks you added for it stay.`)) return;
+    patch((d) => ({ ...d, yearGoals: d.yearGoals.filter((x) => x.id !== g.id), habits: d.habits.map((h) => (h.goal_id === g.id ? { ...h, goal_id: null } : h)) }));
+    run(() => deleteYearGoal(g.id));
+  };
+  /** Adds the habits and one-time tasks the user picked from a goal's plan. */
+  const onAdoptPlan = (goal: YearGoal, habits: ReturnType<typeof toNewHabit>[], tasks: { title: string; due_date: string }[]) => {
+    run(async () => {
+      let hPos = (dataRef.current?.habits.reduce((m, h) => Math.max(m, h.position), -1) ?? -1) + 1;
+      for (const nh of habits) {
+        const { cue, ...rest } = nh;
+        const payload = dataRef.current?.extrasReady ? nh : rest; // no cue column until migration 003
+        void cue;
+        const h = await addHabit({ ...payload, position: hPos++ } as Omit<Habit, "id">);
+        patch((d) => ({ ...d, habits: [...d.habits, h] }));
+      }
+      for (const t of tasks) {
+        const created = await addTask({ title: t.title, due_date: t.due_date, position: nextPosition(dataRef.current?.tasks ?? []) });
+        patch((d) => ({ ...d, tasks: [...d.tasks, created] }));
+      }
+      const bits = [habits.length && `${habits.length} habit${habits.length === 1 ? "" : "s"}`, tasks.length && `${tasks.length} task${tasks.length === 1 ? "" : "s"}`].filter(Boolean).join(" and ");
+      setToast(`Added ${bits} for "${goal.title}". Find them in Habits and Tasks.`);
+    });
   };
 
   /* ---------- repeat reminders ---------- */
@@ -409,6 +449,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
           {tab === "habits" && editing && (
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
+          {tab === "goals" && <GoalsView ready={data.goalsReady} goals={data.yearGoals} habits={data.habits} tasks={data.tasks} logs={data.logs} today={today} streakFrom={data.settings.streak_from} cuesReady={data.extrasReady} onAdd={onAddYearGoal} onUpdate={onUpdateYearGoal} onDelete={onDeleteYearGoal} onAdopt={onAdoptPlan} onLog={onLog} onOpenHabits={() => setTab("habits")} />}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
           {tab === "calendar" && <><RepeatReminders autoReady={data.autoReady} reminders={data.repeats} ready={data.repeatReady} today={today} onAdd={onAddRepeat} onUpdate={onUpdateRepeat} onDelete={onDeleteRepeat} onDone={onDoneRepeat} onSnooze={onSnoozeRepeat} /><DayTracker reminderDates={reminderDates} goals={data.calendarGoals} strikes={data.calendarStrikes} ready={data.calendarReady} autoStrikeReady={data.autoStrikeReady} today={today} onAdd={onAddGoal} onUpdate={onUpdateGoal} onDelete={onDeleteGoal} onReorder={onReorderGoals} onToggleStrike={onToggleStrike} /></>}
           {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} onResetAll={onResetAll} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} whatsapp={data.whatsapp} autoReady={data.autoReady} onSaveWhatsApp={onSaveWhatsApp} onTestWhatsApp={onTestWhatsApp} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}

@@ -1,6 +1,6 @@
 "use client";
 
-import { todayKey } from "@/lib/dates";
+import { addDays, todayKey } from "@/lib/dates";
 import { HEALTH_METRICS, formatAmount, goalDir, targetOn, type Habit, type HabitType } from "@/lib/habits";
 import { DragHandle, SortableList } from "./Sortable";
 
@@ -80,7 +80,7 @@ export default function EditHabits({ habits, onUpdate, onAdd, onDelete, onReorde
             )}
             {h.type === "number" && growReady && h.grow_pct && h.target ? (
               <p className="hint growline">
-                Starts at {formatAmount(h.target, h.unit)}, +{h.grow_pct}% each day. Day 30: {formatAmount(Math.round(h.target * Math.pow(1 + h.grow_pct / 100, 30) * 100) / 100, h.unit)}. Day 70: {formatAmount(Math.round(h.target * Math.pow(1 + h.grow_pct / 100, 70) * 100) / 100, h.unit)}. Today: {formatAmount(targetOn(h, todayKey()), h.unit)}.
+                Starts at {formatAmount(h.target, h.unit)}, +{h.grow_pct}% each day{h.grow_to ? `, up to ${formatAmount(h.grow_to, h.unit)}` : ""}. Day 30: {formatAmount(targetOn(h, addDays(h.grow_from ?? todayKey(), 30)), h.unit)}. Day 70: {formatAmount(targetOn(h, addDays(h.grow_from ?? todayKey(), 70)), h.unit)}. Today: {formatAmount(targetOn(h, todayKey()), h.unit)}.
               </p>
             ) : null}
             {h.type === "number" && dirReady && (
