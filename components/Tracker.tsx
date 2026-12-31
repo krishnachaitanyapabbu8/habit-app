@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addDays, daysInRange, monthDay, todayKey } from "@/lib/dates";
 import { autoAdvance, isDue, markDone, upcoming, type Reminder } from "@/lib/repeat";
-import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, addRepeat, updateRepeat, deleteRepeat, addYearGoal, deleteYearGoal, saveWhatsApp, sendTestWhatsApp, type WhatsApp, type AppData } from "@/lib/data";
-import { HEALTH_METRICS, isDone, isSkip, streak, type CalendarGoal, type Habit, type LogValue, type Settings, type Task, type YearGoal } from "@/lib/habits";
+import { loadAll, saveLog, saveName, saveNote, updateSettings, resetProgress, toCsv, addHabit, updateHabit, deleteHabit, addTask, updateTask, deleteTask, addGoal, updateGoal, deleteGoal, savePositions, toggleStrike, strikeDays, addRepeat, updateRepeat, deleteRepeat, addYearGoal, updateYearGoal, deleteYearGoal, addGoalItem, updateGoalItem, deleteGoalItem, saveWhatsApp, sendTestWhatsApp, type WhatsApp, type AppData } from "@/lib/data";
+import { HEALTH_METRICS, isDone, isSkip, streak, type CalendarGoal, type Habit, type LogValue, type Settings, type Task, type YearGoal, type GoalItem } from "@/lib/habits";
+import { goalProgress, statusAfterTick, toggleChanges } from "@/lib/goals";
 import { loadPrefs, notify, savePrefs, type ReminderPrefs } from "@/lib/reminders";
 import HabitsView from "./HabitsView";
 import EditHabits from "./EditHabits";
@@ -149,18 +150,67 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
     run(() => savePositions("calendar_goals", withPos));
   };
 
-  /* ---------- goals ---------- */
-  const onAddYearGoal = (title: string) => {
+  /* ---------- goals, milestones, subtasks ---------- */
+  const onAddYearGoal = (title: string, target_date: string | null) => {
     run(async () => {
       const position = (dataRef.current?.yearGoals.reduce((m, x) => Math.max(m, x.position), -1) ?? -1) + 1;
-      const created = await addYearGoal({ title, position });
+      const created = await addYearGoal({ title, target_date, position });
       patch((d) => ({ ...d, yearGoals: [...d.yearGoals, created] }));
     });
   };
+  const onUpdateYearGoal = (id: string, p: Partial<YearGoal>) => {
+    const next = p.status !== undefined ? { ...p, done: p.status === "done" } : p.done !== undefined ? { ...p, status: statusAfterTick(p.done, dataRef.current?.goalItems ?? [], id) } : p;
+    patch((d) => ({ ...d, yearGoals: d.yearGoals.map((g) => (g.id === id ? { ...g, ...next } : g)) }));
+    run(() => updateYearGoal(id, next));
+  };
   const onDeleteYearGoal = (g: YearGoal) => {
-    if (!window.confirm(`Delete the goal "${g.title}"?`)) return;
-    patch((d) => ({ ...d, yearGoals: d.yearGoals.filter((x) => x.id !== g.id) }));
+    if (!window.confirm(`Delete the goal "${g.title}" and its milestones?`)) return;
+    patch((d) => ({ ...d, yearGoals: d.yearGoals.filter((x) => x.id !== g.id), goalItems: d.goalItems.filter((i) => i.goal_id !== g.id) }));
     run(() => deleteYearGoal(g.id));
+  };
+
+  const onAddGoalItem = (goalId: string, parentId: string | null, title: string, due: string | null) => {
+    run(async () => {
+      const items = dataRef.current?.goalItems ?? [];
+      const position = items.filter((i) => i.goal_id === goalId && i.parent_id === parentId).reduce((m, i) => Math.max(m, i.position), -1) + 1;
+      const created = await addGoalItem({ goal_id: goalId, parent_id: parentId, title, due_date: due, position });
+      patch((d) => ({ ...d, goalItems: [...d.goalItems.map((i) => (i.id === parentId ? { ...i, done: false, done_at: null } : i)), created] }));
+      const parent = items.find((i) => i.id === parentId);
+      if (parent?.done) await updateGoalItem(parent.id, { done: false, done_at: null }); // a new subtask means the milestone is not finished
+    });
+  };
+  const onUpdateGoalItem = (id: string, p: Partial<GoalItem>) => {
+    patch((d) => ({ ...d, goalItems: d.goalItems.map((i) => (i.id === id ? { ...i, ...p } : i)) }));
+    run(() => updateGoalItem(id, p));
+  };
+  const onDeleteGoalItem = (item: GoalItem) => {
+    const subs = (dataRef.current?.goalItems ?? []).filter((i) => i.parent_id === item.id).length;
+    if (subs && !window.confirm(`Delete "${item.title}" and its ${subs} subtask${subs === 1 ? "" : "s"}?`)) return;
+    patch((d) => ({ ...d, goalItems: d.goalItems.filter((i) => i.id !== item.id && i.parent_id !== item.id) }));
+    run(() => deleteGoalItem(item.id));
+  };
+  /**
+   * Ticks a milestone or subtask. Keeps the two levels consistent: ticking a milestone ticks its subtasks, ticking
+   * the last open subtask ticks its milestone, and unticking a subtask unticks the milestone. The first tick on a
+   * goal that has not started moves it to "In progress".
+   */
+  const onToggleGoalItem = (item: GoalItem) => {
+    const d = dataRef.current;
+    if (!d) return;
+    const done = !item.done;
+    const changes = toggleChanges(d.goalItems, item, new Date().toISOString());
+    const next = d.goalItems.map((i) => (changes.has(i.id) ? { ...i, ...changes.get(i.id) } : i));
+    patch((x) => ({ ...x, goalItems: next }));
+    run(async () => { for (const [id, c] of changes) await updateGoalItem(id, c); });
+
+    const goal = d.yearGoals.find((g) => g.id === item.goal_id);
+    if (goal && done && goal.status === "todo") onUpdateYearGoal(goal.id, { status: "doing" });
+    const milestoneNowDone = [...changes].find(([id, c]) => c.done && next.find((i) => i.id === id && !i.parent_id));
+    if (goal && milestoneNowDone) {
+      const m = next.find((i) => i.id === milestoneNowDone[0])!;
+      const all = goalProgress(next, goal.id).pct === 100;
+      setToast(all ? `Every milestone of "${goal.title}" is done. Tick the goal when you are ready.` : `Milestone done: ${m.title}`);
+    }
   };
 
   /* ---------- repeat reminders ---------- */
@@ -425,7 +475,7 @@ export default function Tracker({ onSignOut }: { onSignOut: () => void }) {
           {tab === "habits" && editing && (
             <EditHabits habits={data.habits} onUpdate={onUpdateHabit} onAdd={onAddHabit} onDelete={onDeleteHabit} onReorder={onReorderHabits} onClose={() => setEditing(false)} cuesReady={data.extrasReady} syncReady={data.syncReady} dirReady={data.dirReady} growReady={data.growReady} />
           )}
-          {tab === "goals" && <GoalsView ready={data.goalsReady} goals={data.yearGoals} onAdd={onAddYearGoal} onDelete={onDeleteYearGoal} />}
+          {tab === "goals" && <GoalsView ready={data.goalsReady} v2={data.goalsV2Ready} goals={data.yearGoals} items={data.goalItems} today={today} onAddGoal={onAddYearGoal} onUpdateGoal={onUpdateYearGoal} onDeleteGoal={onDeleteYearGoal} onAddItem={onAddGoalItem} onToggleItem={onToggleGoalItem} onUpdateItem={onUpdateGoalItem} onDeleteItem={onDeleteGoalItem} />}
           {tab === "insights" && <InsightsView habits={data.habits} logs={data.logs} notes={data.notes} settings={data.settings} today={today} />}
           {tab === "calendar" && <><RepeatReminders autoReady={data.autoReady} reminders={data.repeats} ready={data.repeatReady} today={today} onAdd={onAddRepeat} onUpdate={onUpdateRepeat} onDelete={onDeleteRepeat} onDone={onDoneRepeat} onSnooze={onSnoozeRepeat} /><DayTracker reminderDates={reminderDates} goals={data.calendarGoals} strikes={data.calendarStrikes} ready={data.calendarReady} autoStrikeReady={data.autoStrikeReady} today={today} onAdd={onAddGoal} onUpdate={onUpdateGoal} onDelete={onDeleteGoal} onReorder={onReorderGoals} onToggleStrike={onToggleStrike} /></>}
           {tab === "settings" && <SettingsView settings={data.settings} onUpdate={onUpdateSettings} onExport={onExport} onPrefs={(p) => { prefsRef.current = p; }} extrasReady={data.extrasReady} labelReady={data.labelReady} freshReady={data.freshReady} onResetAll={onResetAll} name={data.name} profileReady={data.profileReady} onUpdateName={onUpdateName} syncReady={data.syncReady} whatsapp={data.whatsapp} autoReady={data.autoReady} onSaveWhatsApp={onSaveWhatsApp} onTestWhatsApp={onTestWhatsApp} onGenerateToken={onGenerateToken} onAddFitness={onAddFitness} />}

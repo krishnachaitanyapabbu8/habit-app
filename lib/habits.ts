@@ -26,13 +26,29 @@ export interface Habit {
   position: number;
 }
 
-/** A goal you have written down. */
+export type GoalStatus = "todo" | "doing" | "done" | "hold";
+
+/** A goal you have written down. Its milestones and subtasks are GoalItems. */
 export interface YearGoal {
   id: string;
   title: string;
   target_date: string | null;
   category: string | null;
   done: boolean;
+  /** Absent until migration 018 is run; then todo, doing, done or hold. */
+  status: GoalStatus;
+  position: number;
+}
+
+/** A milestone (no parent) or a subtask (parent is its milestone). */
+export interface GoalItem {
+  id: string;
+  goal_id: string;
+  parent_id: string | null;
+  title: string;
+  due_date: string | null;
+  done: boolean;
+  done_at: string | null;
   position: number;
 }
 

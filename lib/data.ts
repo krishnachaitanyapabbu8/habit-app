@@ -1,7 +1,7 @@
 import { sb } from "./supabase";
 import { dateKey } from "./dates";
 import type { Reminder } from "./repeat";
-import { STARTER_HABITS, type CalendarGoal, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task, type YearGoal } from "./habits";
+import { STARTER_HABITS, type CalendarGoal, type Habit, type Logs, type LogValue, type Notes, type Settings, type Task, type YearGoal, type GoalItem, type GoalStatus } from "./habits";
 
 export interface AppData {
   habits: Habit[];
@@ -51,6 +51,10 @@ export interface AppData {
   goalsReady: boolean;
   /** Goals you have written. */
   yearGoals: YearGoal[];
+  /** Milestones and subtasks of those goals. */
+  goalItems: GoalItem[];
+  /** False until supabase/migration-018-goal-milestones.sql has been run (status, milestones, subtasks). */
+  goalsV2Ready: boolean;
 }
 
 export interface WhatsApp { phone: string; apikey: string; on: boolean }
@@ -116,11 +120,17 @@ async function fetchRepeats(): Promise<{ repeats: Reminder[]; ready: boolean; au
   return { repeats, ready: true, autoReady, whatsapp };
 }
 
-/** Goals; not ready until migration 016 has been run. */
-async function fetchYearGoals(): Promise<{ goals: YearGoal[]; ready: boolean }> {
-  const r = await sb().from("year_goals").select("id, title, target_date, category, done, position").order("position");
-  if (r.error) return { goals: [], ready: false };
-  return { goals: (r.data ?? []) as YearGoal[], ready: true };
+/** Goals, their milestones and subtasks. Goals need migration 016; status, milestones and subtasks need 018. */
+async function fetchYearGoals(): Promise<{ goals: YearGoal[]; items: GoalItem[]; ready: boolean; v2: boolean }> {
+  const full = await sb().from("year_goals").select("id, title, target_date, category, done, status, position").order("position");
+  if (!full.error) {
+    const it = await sb().from("goal_items").select("id, goal_id, parent_id, title, due_date, done, done_at, position").order("position");
+    return { goals: (full.data ?? []) as YearGoal[], items: it.error ? [] : ((it.data ?? []) as GoalItem[]), ready: true, v2: !it.error };
+  }
+  const plain = await sb().from("year_goals").select("id, title, target_date, category, done, position").order("position"); // migration 018 not run
+  if (plain.error) return { goals: [], items: [], ready: false, v2: false };
+  const goals = (plain.data ?? []).map((r) => ({ ...r, status: (r.done ? "done" : "todo") as GoalStatus })) as YearGoal[];
+  return { goals, items: [], ready: true, v2: false };
 }
 
 async function fetchLogs(): Promise<Logs> {
@@ -170,7 +180,7 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {}, repeatReady: true, repeats: [], autoReady: true, whatsapp: null, goalsReady: true, yearGoals: [],
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {}, repeatReady: true, repeats: [], autoReady: true, whatsapp: null, goalsReady: true, yearGoals: [], goalItems: [], goalsV2Ready: true,
     };
   }
   const [h, tRes, logs, nt, pr, cal, rep, yg] = await Promise.all([
@@ -224,6 +234,8 @@ export async function loadAll(): Promise<AppData> {
     whatsapp: rep.whatsapp,
     goalsReady: yg.ready,
     yearGoals: yg.goals,
+    goalItems: yg.items,
+    goalsV2Ready: yg.v2,
   };
 }
 
@@ -272,13 +284,32 @@ export async function deleteHabit(id: string): Promise<void> {
   fail((await sb().from("habits").delete().eq("id", id)).error);
 }
 
-export async function addYearGoal(g: { title: string; position: number }): Promise<YearGoal> {
-  const { data, error } = await sb().from("year_goals").insert(g).select("id, title, target_date, category, done, position").single();
-  fail(error);
-  return data as YearGoal;
+export async function addYearGoal(g: { title: string; target_date: string | null; position: number }): Promise<YearGoal> {
+  const cols = "id, title, target_date, category, done, status, position";
+  const r = await sb().from("year_goals").insert(g).select(cols).single();
+  if (!r.error) return r.data as YearGoal;
+  const retry = await sb().from("year_goals").insert(g).select("id, title, target_date, category, done, position").single(); // status column not added yet
+  fail(retry.error);
+  return { ...(retry.data as object), status: "todo" } as YearGoal;
+}
+export async function updateYearGoal(id: string, patch: Partial<YearGoal>): Promise<void> {
+  fail((await sb().from("year_goals").update(patch).eq("id", id)).error);
 }
 export async function deleteYearGoal(id: string): Promise<void> {
   fail((await sb().from("year_goals").delete().eq("id", id)).error);
+}
+
+export async function addGoalItem(i: { goal_id: string; parent_id: string | null; title: string; due_date: string | null; position: number }): Promise<GoalItem> {
+  const { data, error } = await sb().from("goal_items").insert(i).select("id, goal_id, parent_id, title, due_date, done, done_at, position").single();
+  fail(error);
+  return data as GoalItem;
+}
+export async function updateGoalItem(id: string, patch: Partial<GoalItem>): Promise<void> {
+  fail((await sb().from("goal_items").update(patch).eq("id", id)).error);
+}
+/** A milestone's subtasks go with it (the database cascades). */
+export async function deleteGoalItem(id: string): Promise<void> {
+  fail((await sb().from("goal_items").delete().eq("id", id)).error);
 }
 
 export async function addTask(t: { title: string; due_date: string | null; position: number }): Promise<Task> {
