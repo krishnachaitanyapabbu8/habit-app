@@ -444,3 +444,11 @@ details.vision>.goals{padding-left:20px}
 .gltick{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:transparent;color:#fff;font-weight:700;display:grid;place-items:center;padding:0}
 .gltrow.done .gltick{background:var(--good);border-color:var(--good)}
 .gltick.static{opacity:.8}
+.glai{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.glaitag{margin:0;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.glsum{margin:0;font-size:.92rem;line-height:1.5}
+.glaicta{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
+.glaibox{display:flex;flex-direction:column;gap:8px}
+.glaibox label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:600}
+.glaibox textarea{font:inherit;font-weight:400;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;resize:vertical}
+.glwhy{font-style:italic}

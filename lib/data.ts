@@ -51,6 +51,8 @@ export interface AppData {
   goalsReady: boolean;
   /** Yearly goals, each with an Atomic Habits plan generated from its title. */
   yearGoals: YearGoal[];
+  /** False until supabase/migration-017-ai-plans.sql has been run. */
+  aiReady: boolean;
 }
 
 export interface WhatsApp { phone: string; apikey: string; on: boolean }
@@ -117,10 +119,12 @@ async function fetchRepeats(): Promise<{ repeats: Reminder[]; ready: boolean; au
 }
 
 /** Yearly goals; not ready until migration 016 has been run. */
-async function fetchYearGoals(): Promise<{ goals: YearGoal[]; ready: boolean }> {
-  const r = await sb().from("year_goals").select("id, title, target_date, category, done, position").order("position");
-  if (r.error) return { goals: [], ready: false };
-  return { goals: (r.data ?? []) as YearGoal[], ready: true };
+async function fetchYearGoals(): Promise<{ goals: YearGoal[]; ready: boolean; aiReady: boolean }> {
+  const full = await sb().from("year_goals").select("id, title, target_date, category, done, position, ai_plan, ai_notes").order("position");
+  if (!full.error) return { goals: (full.data ?? []) as YearGoal[], ready: true, aiReady: true };
+  const plain = await sb().from("year_goals").select("id, title, target_date, category, done, position").order("position"); // migration 017 not run
+  if (plain.error) return { goals: [], ready: false, aiReady: false };
+  return { goals: (plain.data ?? []) as YearGoal[], ready: true, aiReady: false };
 }
 
 async function fetchLogs(): Promise<Logs> {
@@ -170,7 +174,7 @@ export async function loadAll(): Promise<AppData> {
   if (!st.data) {
     return {
       habits: [], tasks: [], logs: {}, notes: {}, settings: DEFAULT_SETTINGS,
-      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {}, repeatReady: true, repeats: [], autoReady: true, whatsapp: null, goalsReady: true, yearGoals: [],
+      notesReady: true, extrasReady: true, syncReady: true, labelReady: true, needsSetup: true, dirReady: true, growReady: true, freshReady: true, name: null, profileReady: true, taskPriorityReady: true, calendarReady: true, autoStrikeReady: true, calendarGoals: [], calendarStrikes: {}, repeatReady: true, repeats: [], autoReady: true, whatsapp: null, goalsReady: true, yearGoals: [], aiReady: true,
     };
   }
   const [h, tRes, logs, nt, pr, cal, rep, yg] = await Promise.all([
@@ -224,6 +228,7 @@ export async function loadAll(): Promise<AppData> {
     whatsapp: rep.whatsapp,
     goalsReady: yg.ready,
     yearGoals: yg.goals,
+    aiReady: yg.aiReady,
   };
 }
 

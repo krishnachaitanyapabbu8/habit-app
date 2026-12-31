@@ -77,6 +77,8 @@ export interface HabitIdea {
   tiny: string;
   /** Suggested by default. The rest are optional, since starting with one or two habits works better than five. */
   core: boolean;
+  /** AI plans only: why this habit fits this goal and this person. */
+  why?: string;
 }
 
 export interface SetupIdea { title: string; days: number }
@@ -91,6 +93,10 @@ export interface Plan {
   /** Arithmetic from the numbers in the goal text, e.g. "24 books a year is about 25 minutes of reading a day". */
   math: string | null;
   roadmap: { phase: string; from: string; to: string; text: string }[];
+  /** AI plans only: a short personal strategy, and the obstacles to watch for with a fix for each. */
+  summary?: string;
+  watchouts?: string[];
+  ai?: boolean;
 }
 
 const SATISFYING = "Tick it in the app the moment you finish: the streak is your reward. If you miss a day, never miss twice.";
@@ -405,4 +411,75 @@ export function buildPlan(title: string, category: Category, today: string, targ
     math: m.text,
     roadmap: roadmap(today, targetDate),
   };
+}
+
+
+/* ---------- AI-written plans ---------- */
+
+/** What the AI returns and what is stored on the goal. Always passed through sanitizeAiPlan first. */
+export interface AiPlan {
+  identity: string;
+  summary: string;
+  math: string;
+  laws: Plan["laws"];
+  habits: HabitIdea[];
+  setup: SetupIdea[];
+  watchouts: string[];
+}
+
+const KINDS = ["tick", "minutes", "amount", "weigh"] as const;
+const str = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
+const num = (v: unknown): number => (typeof v === "number" && isFinite(v) ? v : 0);
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+/**
+ * Checks and tidies a plan from the AI (or from the database). Returns null when it is not usable.
+ * Every number is clamped to something sensible and every text is length-limited, so a strange answer
+ * can't create a 500-minute habit or flood the screen. Text is only ever rendered as plain text.
+ */
+export function sanitizeAiPlan(raw: unknown): AiPlan | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const laws = (r.laws ?? {}) as Record<string, unknown>;
+  const habits: HabitIdea[] = [];
+  for (const x of Array.isArray(r.habits) ? r.habits.slice(0, 5) : []) {
+    if (!x || typeof x !== "object") continue;
+    const h = x as Record<string, unknown>;
+    const name = str(h.name, 70);
+    const kind = KINDS.find((k) => k === h.kind);
+    if (!name || !kind) continue;
+    const idea: HabitIdea = { key: `ai${habits.length}`, name, kind, cue: str(h.cue, 80), tiny: str(h.tiny, 120) || "Do the smallest possible version", core: false, why: str(h.why, 200) || undefined };
+    if (kind === "minutes") {
+      const start = clamp(Math.round(num(h.start)) || 5, 1, 120);
+      const full = clamp(Math.round(num(h.full)) || start, start, 240);
+      if (full === start) { idea.kind = "tick"; } else { idea.start = start; idea.full = full; idea.days = clamp(Math.round(num(h.days)) || 60, 14, 180); }
+    } else if (kind === "amount") {
+      const full = num(h.full);
+      const unit = str(h.unit, 12);
+      if (!(full > 0) || !unit) idea.kind = "tick"; else { idea.full = Math.round(full * 100) / 100; idea.unit = unit; }
+    }
+    habits.push(idea);
+  }
+  if (!habits.length) return null;
+  habits.forEach((h, i) => { h.core = i < 2; }); // the first two are the ones to start with
+  const setup: SetupIdea[] = [];
+  for (const x of Array.isArray(r.setup) ? r.setup.slice(0, 6) : []) {
+    if (!x || typeof x !== "object") continue;
+    const t = x as Record<string, unknown>;
+    const title = str(t.title, 120);
+    if (title) setup.push({ title, days: clamp(Math.round(num(t.days)), 0, 60) });
+  }
+  const watchouts = (Array.isArray(r.watchouts) ? r.watchouts : []).map((w) => str(w, 220)).filter(Boolean).slice(0, 4);
+  return {
+    identity: str(r.identity, 120) || "I am someone who keeps showing up for this.",
+    summary: str(r.summary, 700),
+    math: str(r.math, 300),
+    laws: { obvious: str(laws.obvious, 300), attractive: str(laws.attractive, 300), easy: str(laws.easy, 300), satisfying: str(laws.satisfying, 300) || SATISFYING },
+    habits, setup, watchouts,
+  };
+}
+
+/** The AI plan in the same shape the screen already knows, with the roadmap and label from the quick plan. */
+export function planFromAi(ai: AiPlan, quick: Plan): Plan {
+  return { ...quick, label: "Personal plan", identity: ai.identity, laws: ai.laws, habits: ai.habits, setup: ai.setup, math: ai.math || null, summary: ai.summary, watchouts: ai.watchouts, ai: true };
 }

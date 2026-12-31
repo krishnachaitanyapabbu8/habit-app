@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { addDays, diff, monthDay } from "@/lib/dates";
-import { CATEGORIES, buildPlan, classify, defaultTargetDate, describeIdea, isCategory, toNewHabit, type Category, type HabitIdea } from "@/lib/atomic";
+import { CATEGORIES, buildPlan, classify, defaultTargetDate, describeIdea, isCategory, planFromAi, sanitizeAiPlan, toNewHabit, type Category, type HabitIdea } from "@/lib/atomic";
 import { formatAmount, goalDir, isDone, streak, targetOn, type Habit, type Logs, type LogValue, type Task, type YearGoal } from "@/lib/habits";
 
 type NewHabitPayload = ReturnType<typeof toNewHabit>;
@@ -16,6 +16,8 @@ interface Props {
   today: string;
   streakFrom: string | null;
   cuesReady: boolean;
+  aiReady: boolean;
+  onGenerateAi: (g: YearGoal, notes: string) => Promise<void>;
   onAdd: (g: { title: string; target_date: string | null; category: Category }) => void;
   onUpdate: (id: string, p: Partial<YearGoal>) => void;
   onDelete: (g: YearGoal) => void;
@@ -107,7 +109,7 @@ export default function GoalsView(p: Props) {
       <div className="chips" aria-label="Examples">
         {EXAMPLES.map((x) => <button key={x} type="button" onClick={() => setTitle(x)}>{x}</button>)}
       </div>
-      <p className="hint">Write what you want to achieve. Daily Arc reads it and suggests a plan built on the four laws of Atomic Habits: tiny daily habits that grow, and a few one-time steps that make the habit easy. Pick the ones you like and they go straight into your Habits and Tasks. Nothing is sent anywhere: the plan is worked out on your device.</p>
+      <p className="hint">Write what you want to achieve. Daily Arc reads it and suggests a plan built on the four laws of Atomic Habits: tiny daily habits that grow, and a few one-time steps that make the habit easy. Pick the ones you like and they go straight into your Habits and Tasks. The quick plan is worked out on your device. For a plan written just for you, use the AI option on a goal: that one sends your goal and note to Claude.</p>
 
       {goals.length === 0 && <p className="hint">No goals yet. Add your first one above.</p>}
       {goals.map((g) => <GoalCard key={g.id} g={g} {...p} mine={linked(g)} />)}
@@ -118,7 +120,14 @@ export default function GoalsView(p: Props) {
 function GoalCard(p: Props & { g: YearGoal; mine: Habit[] }) {
   const { g, mine, today, habits, tasks } = p;
   const cat: Category = isCategory(g.category) ? g.category : classify(g.title)[0];
-  const plan = useMemo(() => buildPlan(g.title, cat, today, g.target_date), [g.title, cat, today, g.target_date]);
+  const quick = useMemo(() => buildPlan(g.title, cat, today, g.target_date), [g.title, cat, today, g.target_date]);
+  const ai = useMemo(() => sanitizeAiPlan(g.ai_plan), [g.ai_plan]);
+  const plan = useMemo(() => (ai ? planFromAi(ai, quick) : quick), [ai, quick]);
+  const ns = ai ? "ai" : cat; // keeps ticked choices separate between the quick plan, each type and the AI plan
+  const [aiOpen, setAiOpen] = useState(false);
+  const [notes, setNotes] = useState(g.ai_notes ?? "");
+  const [busy, setBusy] = useState(false);
+  const [aiErr, setAiErr] = useState<string | null>(null);
   const [open, setOpen] = useState(mine.length === 0 && !g.done);
   const [pick, setPick] = useState<Record<string, boolean>>({});
   const [setupPick, setSetupPick] = useState<Record<string, boolean>>({});
@@ -132,18 +141,32 @@ function GoalCard(p: Props & { g: YearGoal; mine: Habit[] }) {
     if (habits.some((h) => same(h.name, idea.name))) return "have";
     return "new";
   };
-  const habitOn = (idea: HabitIdea) => pick[`${cat}:${idea.key}`] ?? idea.core;
+  const habitOn = (idea: HabitIdea) => pick[`${ns}:${idea.key}`] ?? idea.core;
   const setupDone = (t: string) => tasks.some((x) => x.title === t);
-  const setupOn = (t: string) => setupPick[`${cat}:${t}`] ?? true;
+  const setupOn = (t: string) => setupPick[`${ns}:${t}`] ?? true;
 
   const chosenHabits = plan.habits.filter((i) => status(i) === "new" && habitOn(i));
   const chosenSetup = plan.setup.filter((s) => !setupDone(s.title) && setupOn(s.title));
   const count = chosenHabits.length + chosenSetup.length;
 
+  async function generate() {
+    setBusy(true);
+    setAiErr(null);
+    try {
+      await p.onGenerateAi(g, notes.trim());
+      setAiOpen(false);
+      setPick({}); setSetupPick({}); setCues({});
+    } catch (e) {
+      setAiErr(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function adopt() {
     p.onAdopt(
       g,
-      chosenHabits.map((i) => toNewHabit(i, g.id, today, p.cuesReady ? cues[`${cat}:${i.key}`] ?? i.cue : "")),
+      chosenHabits.map((i) => toNewHabit(i, g.id, today, p.cuesReady ? cues[`${ns}:${i.key}`] ?? i.cue : "")),
       chosenSetup.map((s) => ({ title: s.title, due_date: addDays(today, s.days) })),
     );
     setOpen(false);
@@ -187,12 +210,43 @@ function GoalCard(p: Props & { g: YearGoal; mine: Habit[] }) {
 
       {open && (
         <div className="glplan">
-          <div className="chips" role="group" aria-label="Type of goal">
-            {CATEGORIES.map((c) => (
-              <button key={c.key} type="button" className={c.key === cat ? "on" : ""} aria-pressed={c.key === cat} onClick={() => p.onUpdate(g.id, { category: c.key })}>{c.label}</button>
-            ))}
-          </div>
-          <p className="hint">Not the right kind of goal? Pick another type and the plan changes.</p>
+          {ai ? (
+            <div className="glai">
+              <p className="glaitag">Personal plan, written for you by AI</p>
+              {plan.summary && <p className="glsum">{plan.summary}</p>}
+              <div className="rptact">
+                <button type="button" className="mini" onClick={() => setAiOpen((v) => !v)}>Rewrite with new details</button>
+                <button type="button" className="link" onClick={() => p.onUpdate(g.id, { ai_plan: null })}>Back to the quick plan</button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="chips" role="group" aria-label="Type of goal">
+                {CATEGORIES.map((c) => (
+                  <button key={c.key} type="button" className={c.key === cat ? "on" : ""} aria-pressed={c.key === cat} onClick={() => p.onUpdate(g.id, { category: c.key })}>{c.label}</button>
+                ))}
+              </div>
+              <p className="hint">Not the right kind of goal? Pick another type and the plan changes.</p>
+              <div className="glaicta">
+                <p className="hint">This quick plan is a general one for this kind of goal. Want one built around your life?</p>
+                <button type="button" className="mini" aria-expanded={aiOpen} onClick={() => setAiOpen((v) => !v)}>Make it personal with AI</button>
+              </div>
+            </>
+          )}
+
+          {aiOpen && (
+            <div className="glaibox">
+              <label>
+                <span>Tell me about you</span>
+                <textarea rows={4} maxLength={800} value={notes} onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Where are you starting from? How much time do you have, and when in your day? What got in the way before?" />
+              </label>
+              <p className="hint">The more you tell me, the more personal the plan. Writing it sends your goal, date and this note to Anthropic's Claude AI. Your name and email are not sent. You can write up to 15 a day, and it takes up to a minute.</p>
+              {!p.aiReady && <p className="hint bad">To use this, run supabase/migration-017-ai-plans.sql in Supabase, then reload.</p>}
+              {aiErr && <p className="hint bad" role="alert">{aiErr}</p>}
+              <button type="button" className="primary" disabled={busy || !p.aiReady} onClick={generate}>{busy ? "Writing your plan…" : ai ? "Rewrite my plan" : "Write my plan"}</button>
+            </div>
+          )}
 
           <p className="glid">Become the person who says: <b>{plan.identity}</b></p>
           {plan.math && <p className="glmath">{plan.math}</p>}
@@ -200,7 +254,7 @@ function GoalCard(p: Props & { g: YearGoal; mine: Habit[] }) {
           <h4>Daily habits <span>start small, then they grow</span></h4>
           {plan.habits.map((i) => {
             const st = status(i);
-            const k = `${cat}:${i.key}`;
+            const k = `${ns}:${i.key}`;
             return (
               <div key={i.key} className={`glidea ${st !== "new" ? "taken" : ""}`}>
                 <label>
@@ -208,6 +262,7 @@ function GoalCard(p: Props & { g: YearGoal; mine: Habit[] }) {
                   <span><b>{i.name}</b> {st === "added" ? <em>Added</em> : st === "have" ? <em>You already track this</em> : !i.core ? <em>Optional</em> : null}</span>
                 </label>
                 <p className="hint">{describeIdea(i, today)}. On a bad day: {i.tiny.charAt(0).toLowerCase() + i.tiny.slice(1)}.</p>
+                {i.why && <p className="hint glwhy">{i.why}</p>}
                 {st === "new" && p.cuesReady && (
                   <input className="cuein" aria-label={`When will you do ${i.name}?`} maxLength={80} value={cues[k] ?? i.cue} onChange={(e) => setCues((x) => ({ ...x, [k]: e.target.value }))} placeholder="After I…" />
                 )}
@@ -221,12 +276,19 @@ function GoalCard(p: Props & { g: YearGoal; mine: Habit[] }) {
             return (
               <div key={s.title} className={`glidea ${done ? "taken" : ""}`}>
                 <label>
-                  <input type="checkbox" disabled={done} checked={done ? true : setupOn(s.title)} onChange={(e) => setSetupPick((x) => ({ ...x, [`${cat}:${s.title}`]: e.target.checked }))} />
+                  <input type="checkbox" disabled={done} checked={done ? true : setupOn(s.title)} onChange={(e) => setSetupPick((x) => ({ ...x, [`${ns}:${s.title}`]: e.target.checked }))} />
                   <span>{s.title} {done ? <em>Added</em> : <em>{s.days === 0 ? "today" : `in ${s.days} day${s.days === 1 ? "" : "s"}`}</em>}</span>
                 </label>
               </div>
             );
           })}
+
+          {plan.watchouts && plan.watchouts.length > 0 && (
+            <>
+              <h4>Watch out for <span>and what to do about it</span></h4>
+              <ul className="gllaws">{plan.watchouts.map((w) => <li key={w}>{w}</li>)}</ul>
+            </>
+          )}
 
           <button type="button" className="primary" disabled={count === 0} onClick={adopt}>
             {count === 0 ? "Everything is added" : `Add ${count} to my day`}

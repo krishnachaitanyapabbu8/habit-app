@@ -37,6 +37,10 @@ export interface YearGoal {
   /** Plan type chosen automatically from the title; the user can switch it. */
   category: string | null;
   done: boolean;
+  /** Plan written by the AI (stored as JSON, always read through sanitizeAiPlan); null means use the quick plan. */
+  ai_plan?: unknown;
+  /** What the person told the AI about their starting point, kept so a rewrite starts from it. */
+  ai_notes?: string | null;
   position: number;
 }
 
